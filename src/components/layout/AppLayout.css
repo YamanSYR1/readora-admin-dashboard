@@ -1,0 +1,27 @@
+.app-layout {
+  min-height: 100%;
+}
+
+.app-layout__main {
+  min-height: 100vh;
+  margin-left: var(--sidebar-width);
+}
+
+.app-layout__content {
+  padding: 28px 32px 48px;
+}
+
+.app-layout__container {
+  max-width: var(--page-max-width);
+  margin: 0 auto;
+}
+
+@media (max-width: 960px) {
+  .app-layout__main {
+    margin-left: 0;
+  }
+
+  .app-layout__content {
+    padding: 20px 16px 40px;
+  }
+}

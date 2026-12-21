@@ -1,0 +1,61 @@
+.borrowers-card {
+  overflow: hidden;
+}
+
+.borrowers-card__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 24px;
+  border-bottom: 1px solid var(--color-border);
+  background: linear-gradient(110deg, #fff 0%, #f7fbff 100%);
+}
+
+.borrowers-card__eyebrow {
+  margin-bottom: 5px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.borrowers-card__summary h2 {
+  color: var(--color-text);
+  font-size: 30px;
+  line-height: 1.15;
+}
+
+.borrowers-card__summary h2 span {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.borrowers-card__icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #e9fbf3;
+  color: #079455;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.borrowers-count {
+  display: inline-flex;
+  min-width: 34px;
+  justify-content: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.borrowers-card__note {
+  padding: 14px 18px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 12px;
+}

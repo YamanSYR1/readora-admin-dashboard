@@ -1,0 +1,339 @@
+/* ---------- Field (label + control + message) ---------- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.field__req {
+  margin-left: 2px;
+  color: var(--color-danger);
+}
+
+.field__error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-danger);
+}
+
+.field__hint {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Control (the bordered box around input / select / textarea) ---------- */
+.control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.control:hover {
+  border-color: var(--color-border-strong);
+}
+
+.control:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 4px var(--color-primary-ring);
+}
+
+.control--error,
+.control--error:hover {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+.control--error:focus-within {
+  box-shadow: 0 0 0 4px rgba(217, 45, 32, 0.14);
+}
+
+.control--disabled {
+  background: var(--color-surface-muted);
+  opacity: 0.7;
+}
+
+.control__icon {
+  flex: none;
+  color: var(--color-text-muted);
+  display: inline-flex;
+}
+
+.control:focus-within .control__icon {
+  color: var(--color-primary);
+}
+
+.control--error .control__icon {
+  color: var(--color-danger);
+}
+
+.control__prefix {
+  flex: none;
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  padding-right: 12px;
+  margin-right: 2px;
+  border-right: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.control__input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+}
+
+.control__input:focus-visible {
+  outline: none; /* the surrounding .control already shows the focus ring */
+}
+
+.control__input::placeholder {
+  color: #98a2b3;
+}
+
+.control__input:disabled {
+  cursor: not-allowed;
+}
+
+.control__addon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.control__error-badge {
+  flex: none;
+  display: inline-flex;
+  color: var(--color-danger);
+}
+
+.control__toggle {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  border-radius: 6px;
+}
+
+.control__toggle:hover {
+  color: var(--color-text);
+}
+
+/* ---------- Select ---------- */
+.control--select {
+  padding-right: 10px;
+}
+
+.control--select .control__input {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  padding-right: 22px;
+}
+
+.control--select .control__input:invalid,
+.control__input--placeholder {
+  color: #98a2b3;
+}
+
+.control__chevron {
+  position: absolute;
+  right: 12px;
+  pointer-events: none;
+  color: var(--color-text-muted);
+  display: inline-flex;
+}
+
+/* ---------- Textarea ---------- */
+.control--textarea {
+  align-items: flex-start;
+  padding: 0 14px;
+}
+
+.control__input--textarea {
+  height: auto;
+  min-height: 96px;
+  padding: 12px 0;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+/* ---------- Radio cards (Payment status / Order status) ---------- */
+.radio-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.radio-group__legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.radio-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.radio-card:hover:not(.radio-card--disabled) {
+  border-color: var(--color-border-strong);
+}
+
+.radio-card--checked {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.radio-card--disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  background: var(--color-surface-muted);
+}
+
+.radio-card:has(input:focus-visible) {
+  box-shadow: 0 0 0 4px var(--color-primary-ring);
+}
+
+.radio-card__input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.radio-card__dot {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 50%;
+  background: var(--color-surface);
+  display: grid;
+  place-items: center;
+}
+
+.radio-card--checked .radio-card__dot {
+  border-color: var(--color-primary);
+}
+
+.radio-card--checked .radio-card__dot::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.radio-card__label {
+  font-weight: 600;
+}
+
+.radio-card__description {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Image upload ---------- */
+.image-upload {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+
+.image-upload--drag {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.image-upload--error {
+  border-color: var(--color-danger);
+}
+
+.image-upload__preview {
+  flex: none;
+  width: 64px;
+  height: 88px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--color-surface-muted);
+  display: grid;
+  place-items: center;
+  color: var(--color-text-muted);
+}
+
+.image-upload__preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.image-upload__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.image-upload__text {
+  font-size: 13px;
+  color: var(--color-text-soft);
+}
+
+.image-upload__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.image-upload__file {
+  display: none;
+}

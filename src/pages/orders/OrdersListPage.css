@@ -1,0 +1,11 @@
+.orders-card{overflow:hidden;border:1px solid #e8edf5;box-shadow:0 8px 26px rgba(16,24,40,.035)}
+.orders-card .toolbar{padding:20px;border-bottom:1px solid #edf0f5;background:linear-gradient(180deg,#fff,#fbfcff)}
+.orders-card .table th{padding:16px 18px;background:#f8faff;color:#667085;font-size:11px;text-transform:uppercase;letter-spacing:.045em}
+.orders-card .table td{padding:17px 18px}
+.orders-card .table tbody tr{transition:background .16s ease}
+.orders-card .table tbody tr:hover td{background:#f7faff}
+.orders-card .table tbody tr td:first-child{color:var(--color-primary);font-weight:700}
+.orders-card .table__strong{font-weight:650}
+.orders-card .table__cell--sticky{background:#fff}
+.orders-card .table tbody tr:hover td.table__cell--sticky{background:#f7faff}
+@media(max-width:700px){.orders-card .toolbar{padding:14px}.orders-card .table td,.orders-card .table th{padding:13px 12px}}

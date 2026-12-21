@@ -1,0 +1,18 @@
+
+.books-stock-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 20px 14px;
+  padding: 11px 14px;
+  border: 1px solid #f0d7a8;
+  border-radius: 12px;
+  background: #fff9ed;
+  color: #98651d;
+  font-size: 13px;
+}
+
+@media (max-width: 520px) {
+  .books-stock-filter { align-items: flex-start; flex-direction: column; }
+}

@@ -1,0 +1,48 @@
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--topbar-height);
+  padding: 0 32px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.topbar__spacer {
+  flex: 1;
+}
+
+/* Menu button and logo only appear when the sidebar is hidden (small screens) */
+.topbar__menu,
+.topbar__logo {
+  display: none;
+}
+
+.topbar__logo { text-decoration: none; }
+
+.topbar__menu {
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+@media (max-width: 960px) {
+  .topbar {
+    padding: 0 16px;
+  }
+
+  .topbar__menu {
+    display: grid;
+  }
+
+  .topbar__logo {
+    display: inline-flex;
+  }
+}

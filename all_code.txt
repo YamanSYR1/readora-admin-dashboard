@@ -1,0 +1,6584 @@
+﻿
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\App.jsx ===
+
+import { AuthProvider } from '@/context/AuthContext';
+import { ToastProvider } from '@/context/ToastContext';
+import AppRoutes from '@/routes/AppRoutes';
+
+export default function App() {
+  return (
+    <ToastProvider>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </ToastProvider>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\main.jsx ===
+
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
+import App from './App.jsx';
+import './styles/index.css';
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
+  </React.StrictMode>,
+);
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\books\BookCover.css ===
+
+.book-cover {
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.book-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.book-cover__fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\books\BookCover.jsx ===
+
+import { useEffect, useState } from 'react';
+import Icon from '@/components/ui/Icon';
+import './BookCover.css';
+
+/** Book image with a graceful fallback when there is no image or it fails to load. */
+export default function BookCover({ src, alt, width = 160 }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => setFailed(false), [src]);
+
+  return (
+    <div className="book-cover" style={{ width, height: Math.round(width * 1.4) }}>
+      {src && !failed ? (
+        <img src={src} alt={alt} onError={() => setFailed(true)} />
+      ) : (
+        <div className="book-cover__fallback">
+          <Icon name="image" size={28} />
+          <span>No cover image</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\books\BookForm.jsx ===
+
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import Button from '@/components/ui/Button';
+import ErrorState from '@/components/ui/ErrorState';
+import Field from '@/components/ui/Field';
+import ImageUpload from '@/components/ui/ImageUpload';
+import Select from '@/components/ui/Select';
+import Spinner from '@/components/ui/Spinner';
+import Textarea from '@/components/ui/Textarea';
+import TextInput from '@/components/ui/TextInput';
+import { BOOK_LIMITS } from '@/constants/books';
+import { ROUTES } from '@/constants/routes';
+import { useToast } from '@/context/ToastContext';
+import { useRequest } from '@/hooks/useRequest';
+import { categoriesService } from '@/services';
+import { decimalOnly, digitsOnly } from '@/utils/inputFilters';
+import { pickServerErrors, validateBook } from '@/utils/validators';
+
+const EMPTY_VALUES = {
+  name: '',
+  author: '',
+  quantity: '',
+  price: '',
+  description: '',
+  categoryId: '',
+  evaluation: '',
+};
+const FORM_KEYS = [...Object.keys(EMPTY_VALUES), 'image'];
+
+/** Converts a book coming from the API into the string values the form inputs use. */
+export function bookToFormValues(book) {
+  return {
+    name: book.name,
+    author: book.author,
+    quantity: String(book.quantity),
+    price: String(book.price),
+    description: book.description,
+    categoryId: book.categoryId ? String(book.categoryId) : '',
+    evaluation: String(book.evaluation),
+  };
+}
+
+/**
+ * Shared by the "Create book" and "Edit book" pages.
+ *  - initialValues: form values (edit) or nothing (create)
+ *  - existingImageUrl: current image of the book (edit)
+ *  - onSubmit(payload, { another }): must return a promise; throw to show an error
+ *  - allowCreateAnother: shows the "Create & create another" button
+ */
+export default function BookForm({
+  initialValues = EMPTY_VALUES,
+  existingImageUrl = null,
+  submitLabel,
+  allowCreateAnother = false,
+  onSubmit,
+}) {
+  const toast = useToast();
+  const categories = useRequest(() => categoriesService.list(), []);
+
+  const [values, setValues] = useState(initialValues);
+  const [imageFile, setImageFile] = useState(null);
+  const [removeImage, setRemoveImage] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(null); // null | 'default' | 'another'
+
+  const clearError = (name) => setErrors((current) => ({ ...current, [name]: undefined }));
+
+  const setValue = (name, value) => {
+    setValues((current) => ({ ...current, [name]: value }));
+    clearError(name);
+  };
+
+  // Each input type filters what can be typed, so invalid characters never enter the field.
+  const handleText = (event) => setValue(event.target.name, event.target.value);
+  const handleQuantity = (event) => setValue('quantity', digitsOnly(event.target.value));
+  const handleDecimal = (event) => setValue(event.target.name, decimalOnly(event.target.value, 2));
+
+  const resetForm = () => {
+    setValues(EMPTY_VALUES);
+    setImageFile(null);
+    setRemoveImage(false);
+    setErrors({});
+  };
+
+  const submit = async (another) => {
+    const validation = validateBook(values);
+    if (Object.keys(validation).length > 0) {
+      setErrors(validation);
+      return;
+    }
+
+    setSubmitting(another ? 'another' : 'default');
+    try {
+      await onSubmit({ ...values, image: imageFile, removeImage }, { another });
+      if (another) resetForm();
+    } catch (error) {
+      const serverErrors = pickServerErrors(error.fieldErrors, FORM_KEYS);
+      if (Object.keys(serverErrors).length > 0) setErrors(serverErrors);
+      else toast.error(error.message);
+    } finally {
+      setSubmitting(null);
+    }
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    submit(false);
+  };
+
+  const categoryOptions = (categories.data || []).map((category) => ({
+    value: String(category.id),
+    label: category.name,
+  }));
+
+  if (categories.loading && !categories.data) {
+    return (
+      <div className="state-message" style={{ color: 'var(--color-primary)' }}>
+        <Spinner size={28} />
+      </div>
+    );
+  }
+
+  if (categories.error) {
+    return <ErrorState message={categories.error.message} onRetry={categories.reload} />;
+  }
+
+  const hasNoCategories = categoryOptions.length === 0;
+  const busy = submitting !== null;
+
+  return (
+    <form onSubmit={handleSubmit} noValidate>
+      <div className="form-grid">
+        <Field label="Name" htmlFor="book-name" required error={errors.name}>
+          <TextInput
+            id="book-name"
+            name="name"
+            value={values.name}
+            onChange={handleText}
+            maxLength={BOOK_LIMITS.nameMax}
+            placeholder="e.g. The Hobbit"
+            error={errors.name}
+          />
+        </Field>
+
+        <Field label="Author" htmlFor="book-author" required error={errors.author}>
+          <TextInput
+            id="book-author"
+            name="author"
+            value={values.author}
+            onChange={handleText}
+            maxLength={BOOK_LIMITS.authorMax}
+            placeholder="e.g. J. R. R. Tolkien"
+            error={errors.author}
+          />
+        </Field>
+
+        <Field label="Quantity" htmlFor="book-quantity" required error={errors.quantity} hint="Whole numbers only">
+          <TextInput
+            id="book-quantity"
+            name="quantity"
+            inputMode="numeric"
+            value={values.quantity}
+            onChange={handleQuantity}
+            placeholder="0"
+            error={errors.quantity}
+          />
+        </Field>
+
+        <Field label="Price" htmlFor="book-price" required error={errors.price}>
+          <TextInput
+            id="book-price"
+            name="price"
+            inputMode="decimal"
+            prefix="$"
+            value={values.price}
+            onChange={handleDecimal}
+            placeholder="0.00"
+            error={errors.price}
+          />
+        </Field>
+
+        <Field label="Description" htmlFor="book-description" required error={errors.description}>
+          <Textarea
+            id="book-description"
+            name="description"
+            value={values.description}
+            onChange={handleText}
+            maxLength={BOOK_LIMITS.descriptionMax}
+            placeholder="A short summary of the book"
+            error={errors.description}
+          />
+        </Field>
+
+        <Field
+          label="Category"
+          htmlFor="book-category"
+          required
+          error={errors.categoryId}
+          hint={hasNoCategories ? undefined : 'Categories are loaded from the server'}
+        >
+          <Select
+            id="book-category"
+            name="categoryId"
+            value={values.categoryId}
+            onChange={(event) => setValue('categoryId', event.target.value)}
+            options={categoryOptions}
+            placeholder="Select an option"
+            error={errors.categoryId}
+          />
+          {hasNoCategories && (
+            <p className="field__hint">
+              No categories yet. <Link to={ROUTES.categories}>Create a category</Link> first.
+            </p>
+          )}
+        </Field>
+
+        <Field
+          label="Evaluation"
+          htmlFor="book-evaluation"
+          required
+          error={errors.evaluation}
+          hint={`A number from ${BOOK_LIMITS.evaluationMin} to ${BOOK_LIMITS.evaluationMax}`}
+        >
+          <TextInput
+            id="book-evaluation"
+            name="evaluation"
+            inputMode="decimal"
+            value={values.evaluation}
+            onChange={handleDecimal}
+            placeholder="e.g. 4.5"
+            error={errors.evaluation}
+          />
+        </Field>
+
+        <Field label="Image" htmlFor="book-image" error={errors.image} hint="Optional">
+          <ImageUpload
+            id="book-image"
+            file={imageFile}
+            existingUrl={removeImage ? null : existingImageUrl}
+            error={errors.image}
+            onSelect={(file) => {
+              setImageFile(file);
+              setRemoveImage(false);
+              clearError('image');
+            }}
+            onRemove={() => {
+              setImageFile(null);
+              setRemoveImage(true);
+            }}
+            onReject={(message) => setErrors((current) => ({ ...current, image: message }))}
+          />
+        </Field>
+      </div>
+
+      <div className="form-actions">
+        <Button type="submit" loading={submitting === 'default'} disabled={busy}>
+          {submitLabel}
+        </Button>
+        {allowCreateAnother && (
+          <Button variant="secondary" loading={submitting === 'another'} disabled={busy} onClick={() => submit(true)}>
+            Create &amp; create another
+          </Button>
+        )}
+        <Link to={ROUTES.books} className="btn btn--ghost btn--md" aria-disabled={busy}>
+          <span>Cancel</span>
+        </Link>
+      </div>
+    </form>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\books\BooksTable.css ===
+
+.books-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px;padding:20px}
+.book-card{display:flex;align-items:flex-start;gap:17px;min-width:0;padding:17px;border:1px solid var(--color-border);border-radius:18px;background:var(--color-surface);text-align:left;cursor:pointer;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;color:inherit}
+.book-card:hover{transform:translateY(-3px);border-color:#b8cdfb;box-shadow:0 12px 28px rgba(16,54,120,.09)}
+.book-card:focus-visible{outline:2px solid var(--color-primary);outline-offset:3px}
+.book-card .book-cover{flex:0 0 92px;box-shadow:0 5px 14px rgba(16,24,40,.12)}
+.book-card__content{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;flex:1}
+.book-card__topline,.book-card__meta,.book-card__rating{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+.book-card__category{max-width:75%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 9px;border-radius:20px;background:var(--color-primary-soft);color:var(--color-primary);font-size:11px;font-weight:700}
+.book-card__id{color:var(--color-text-muted);font-size:11px}
+.book-card__title{font-size:15px;line-height:1.35;color:var(--color-text);white-space:normal}
+.book-card__author{font-size:12px;color:var(--color-text-muted)}
+.book-card__description{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:36px;font-size:12px;line-height:1.5;color:var(--color-text-soft)}
+.book-card__meta{margin-top:3px;font-size:12px;color:var(--color-text-soft)}
+.book-card__meta>strong{font-size:14px;color:var(--color-text)}
+.book-card__rating{justify-content:flex-start;margin-top:3px;color:var(--color-primary);font-size:11px;font-weight:600}
+.book-card__rating>span{color:var(--color-text-muted)}
+.books-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:250px;padding:28px;text-align:center;color:var(--color-text-muted)}
+.books-state strong{color:var(--color-text);font-size:16px}.books-state p{max-width:360px}
+.book-card--skeleton{cursor:default;pointer-events:none}.book-card--skeleton>span{width:92px;height:130px;border-radius:10px;background:var(--color-surface-muted)}.book-card--skeleton i{display:block;width:190px;height:13px;margin:12px 0;border-radius:8px;background:var(--color-surface-muted)}
+.book-detail{display:grid;grid-template-columns:150px 1fr;gap:24px}.book-detail .book-cover{width:150px!important;height:210px!important}.book-detail__facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}.book-detail__fact{padding:12px;border-radius:12px;background:var(--color-surface-muted)}.book-detail__fact span{display:block;margin-bottom:4px;color:var(--color-text-muted);font-size:11px}.book-detail__fact strong{color:var(--color-text);font-size:13px}.book-detail__description{grid-column:1/-1;margin-top:18px;line-height:1.7;white-space:pre-wrap}
+@media(max-width:600px){.books-grid{grid-template-columns:1fr;padding:14px}.book-detail{grid-template-columns:1fr}.book-detail .book-cover{margin:0 auto}.book-detail__facts{grid-template-columns:1fr 1fr}}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\books\BooksTable.jsx ===
+
+import Badge from '@/components/ui/Badge';
+import Button from '@/components/ui/Button';
+import Icon from '@/components/ui/Icon';
+import BookCover from './BookCover';
+import { formatCurrency, formatDecimal } from '@/utils/format';
+import './BooksTable.css';
+
+/** Responsive book-card collection. Selecting a card opens its details dialog. */
+export default function BooksTable({ books, loading, error, onRetry, onSelect, emptyAction, isFiltered }) {
+  if (loading) {
+    return <div className="books-grid" aria-label="Loading books">{Array.from({ length: 6 }, (_, i) => <div className="book-card book-card--skeleton" key={i}><span /><div><i /><i /><i /></div></div>)}</div>;
+  }
+  if (error) {
+    return <div className="books-state"><p>{error.message}</p><Button size="sm" variant="secondary" onClick={onRetry}>Try again</Button></div>;
+  }
+  if (!books?.length) {
+    return <div className="books-state"><Icon name="book" size={30} /><strong>{isFiltered ? 'No books match your search' : 'No books yet'}</strong><p>{isFiltered ? 'Try a different keyword or clear the filters.' : 'Add your first book to start building the library.'}</p>{emptyAction}</div>;
+  }
+
+  return (
+    <div className="books-grid">
+      {books.map((book) => (
+        <button type="button" className="book-card" key={book.id} onClick={() => onSelect(book)}>
+          <BookCover src={book.imageUrl} alt={`${book.name} cover`} width={92} />
+          <span className="book-card__content">
+            <span className="book-card__topline"><span className="book-card__category">{book.categoryName || 'Uncategorized'}</span><span className="book-card__id">#{book.id}</span></span>
+            <strong className="book-card__title">{book.name}</strong>
+            <span className="book-card__author">by {book.author}</span>
+            <span className="book-card__description">{book.description || 'No description available.'}</span>
+            <span className="book-card__meta"><strong>{formatCurrency(book.price)}</strong><span>{book.quantity === 0 ? <Badge tone="danger">Out of stock</Badge> : `${book.quantity} in stock`}</span></span>
+            <span className="book-card__rating"><Icon name="star" size={14} /> {formatDecimal(book.evaluation)} <span>Â·</span> View details <Icon name="chevronRight" size={14} /></span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\categories\CategoryFormModal.jsx ===
+
+import { useEffect, useState } from 'react';
+import Button from '@/components/ui/Button';
+import Field from '@/components/ui/Field';
+import Modal from '@/components/ui/Modal';
+import TextInput from '@/components/ui/TextInput';
+import { useToast } from '@/context/ToastContext';
+import { pickServerErrors, validateCategory } from '@/utils/validators';
+
+/**
+ * One dialog for both "Add category" (category = null) and "Edit category".
+ * onSubmit({ name }) must return a promise; throw to show an error.
+ */
+export default function CategoryFormModal({ open, category, onClose, onSubmit }) {
+  const toast = useToast();
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const isEdit = Boolean(category);
+
+  // Reset the form each time the dialog opens
+  useEffect(() => {
+    if (open) {
+      setName(category ? category.name : '');
+      setError('');
+    }
+  }, [open, category]);
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    const validation = validateCategory({ name });
+    if (validation.name) {
+      setError(validation.name);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await onSubmit({ name });
+    } catch (err) {
+      const serverErrors = pickServerErrors(err.fieldErrors, ['name']);
+      if (serverErrors.name) setError(serverErrors.name);
+      else toast.error(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={isEdit ? 'Edit category' : 'New category'}
+      busy={saving}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button type="submit" form="category-form" loading={saving}>
+            {isEdit ? 'Save changes' : 'Create'}
+          </Button>
+        </>
+      }
+    >
+      <form id="category-form" onSubmit={handleSubmit} noValidate>
+        <Field label="Name" htmlFor="category-name" required error={error}>
+          <TextInput
+            id="category-name"
+            value={name}
+            maxLength={60}
+            autoFocus
+            placeholder="e.g. Science Fiction"
+            error={error}
+            onChange={(event) => {
+              setName(event.target.value);
+              setError('');
+            }}
+          />
+        </Field>
+      </form>
+    </Modal>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\dashboard\StatCard.css ===
+
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  color: var(--color-text);
+}
+
+.stat-card--link {
+  transition:
+    transform 0.15s,
+    border-color 0.15s;
+}
+
+.stat-card--link:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-primary);
+  color: var(--color-text);
+}
+
+.stat-card__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.stat-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stat-card__label {
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.stat-card__value {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.stat-card__skeleton {
+  width: 64px;
+  height: 26px;
+}
+
+.stat-card__hint {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\dashboard\StatCard.jsx ===
+
+import { Link } from 'react-router-dom';
+import Icon from '@/components/ui/Icon';
+import './StatCard.css';
+
+/** One number on the dashboard. `to` makes the whole card a link. */
+export default function StatCard({ icon, label, value, loading, to, hint }) {
+  const content = (
+    <>
+      <span className="stat-card__icon">
+        <Icon name={icon} size={22} />
+      </span>
+      <span className="stat-card__body">
+        <span className="stat-card__label">{label}</span>
+        {loading ? <span className="skeleton stat-card__skeleton" /> : <span className="stat-card__value">{value}</span>}
+        {hint && <span className="stat-card__hint">{hint}</span>}
+      </span>
+    </>
+  );
+
+  return to ? (
+    <Link to={to} className="stat-card stat-card--link card">
+      {content}
+    </Link>
+  ) : (
+    <div className="stat-card card">{content}</div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\layout\AppLayout.css ===
+
+.app-layout {
+  min-height: 100%;
+}
+
+.app-layout__main {
+  min-height: 100vh;
+  margin-left: var(--sidebar-width);
+}
+
+.app-layout__content {
+  padding: 28px 32px 48px;
+}
+
+.app-layout__container {
+  max-width: var(--page-max-width);
+  margin: 0 auto;
+}
+
+@media (max-width: 960px) {
+  .app-layout__main {
+    margin-left: 0;
+  }
+
+  .app-layout__content {
+    padding: 20px 16px 40px;
+  }
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\layout\AppLayout.jsx ===
+
+import { useEffect, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import Sidebar from './Sidebar';
+import Topbar from './Topbar';
+import './AppLayout.css';
+
+/** Frame of every logged-in page: sidebar + top bar + the page itself (<Outlet />). */
+export default function AppLayout() {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  // Close the mobile drawer whenever the page changes
+  useEffect(() => setSidebarOpen(false), [pathname]);
+
+  return (
+    <div className="app-layout">
+      <Sidebar open={sidebarOpen} onNavigate={() => setSidebarOpen(false)} />
+
+      <div className="app-layout__main">
+        <Topbar onMenuClick={() => setSidebarOpen(true)} />
+        <main className="app-layout__content">
+          <div className="app-layout__container">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\layout\PageHeader.css ===
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.page-header__title {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.page-header__subtitle {
+  margin-top: 4px;
+  color: var(--color-text-muted);
+}
+
+.page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.breadcrumbs__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.breadcrumbs a {
+  color: var(--color-text-muted);
+}
+
+.breadcrumbs a:hover {
+  color: var(--color-primary);
+}
+
+.breadcrumbs__item:last-child {
+  color: var(--color-text-soft);
+  font-weight: 500;
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\layout\PageHeader.jsx ===
+
+import { Link } from 'react-router-dom';
+import Icon from '@/components/ui/Icon';
+import './PageHeader.css';
+
+/**
+ * Title area at the top of every page.
+ * breadcrumbs: [{ label, to? }]   actions: buttons shown on the right
+ */
+export default function PageHeader({ title, subtitle, breadcrumbs = [], actions }) {
+  return (
+    <header className="page-header">
+      <div className="page-header__text">
+        {breadcrumbs.length > 0 && (
+          <nav className="breadcrumbs" aria-label="Breadcrumb">
+            {breadcrumbs.map((crumb, index) => (
+              <span key={crumb.label} className="breadcrumbs__item">
+                {index > 0 && <Icon name="chevronRight" size={14} />}
+                {crumb.to ? <Link to={crumb.to}>{crumb.label}</Link> : <span>{crumb.label}</span>}
+              </span>
+            ))}
+          </nav>
+        )}
+        <h1 className="page-header__title">{title}</h1>
+        {subtitle && <p className="page-header__subtitle">{subtitle}</p>}
+      </div>
+      {actions && <div className="page-header__actions">{actions}</div>}
+    </header>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\layout\Sidebar.css ===
+
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: var(--sidebar-width);
+  padding: 20px 16px;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+}
+
+.sidebar__brand {
+  display: inline-flex;
+  width: fit-content;
+  padding: 4px 12px 20px;
+  text-decoration: none;
+}
+
+.sidebar__brand:hover { opacity: .86; }
+
+.sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.sidebar__link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-soft);
+  font-weight: 600;
+  text-align: left;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.sidebar__link:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.sidebar__link--active,
+.sidebar__link--active:hover {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.sidebar__logout:hover {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.sidebar-overlay {
+  display: none;
+}
+
+/* Tablet / phone: sidebar becomes a slide-in drawer */
+@media (max-width: 960px) {
+  .sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+    box-shadow: var(--shadow-pop);
+  }
+
+  .sidebar--open {
+    transform: translateX(0);
+  }
+
+  .sidebar-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(15, 23, 42, 0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+
+  .sidebar-overlay--visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\layout\Sidebar.jsx ===
+
+import { Link, NavLink } from 'react-router-dom';
+import Icon from '@/components/ui/Icon';
+import Logo from '@/components/ui/Logo';
+import { ROUTES } from '@/constants/routes';
+import { cx } from '@/utils/classNames';
+import { useAuth } from '@/context/AuthContext';
+import './Sidebar.css';
+
+const NAV_ITEMS = [
+  { to: ROUTES.dashboard, label: 'Dashboard', icon: 'home', end: true },
+  { to: ROUTES.books, label: 'Books', icon: 'book' },
+  { to: ROUTES.orders, label: 'Orders', icon: 'package' },
+  { to: ROUTES.categories, label: 'Categories', icon: 'tag' },
+];
+
+export default function Sidebar({ open, onNavigate }) {
+  const { logout } = useAuth();
+
+  return (
+    <>
+      <div className={cx('sidebar-overlay', open && 'sidebar-overlay--visible')} onClick={onNavigate} aria-hidden="true" />
+
+      <aside className={cx('sidebar', open && 'sidebar--open')}>
+        <Link to={ROUTES.dashboard} className="sidebar__brand" aria-label="Readora dashboard">
+          <Logo size={34} />
+        </Link>
+
+        <nav className="sidebar__nav" aria-label="Main navigation">
+          {NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              onClick={onNavigate}
+              className={({ isActive }) => cx('sidebar__link', isActive && 'sidebar__link--active')}
+            >
+              <Icon name={item.icon} size={20} />
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <button type="button" className="sidebar__link sidebar__logout" onClick={logout}>
+          <Icon name="logout" size={20} />
+          <span>Sign out</span>
+        </button>
+      </aside>
+    </>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\layout\Topbar.css ===
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--topbar-height);
+  padding: 0 32px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.topbar__spacer {
+  flex: 1;
+}
+
+/* Menu button and logo only appear when the sidebar is hidden (small screens) */
+.topbar__menu,
+.topbar__logo {
+  display: none;
+}
+
+.topbar__logo { text-decoration: none; }
+
+.topbar__menu {
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+@media (max-width: 960px) {
+  .topbar {
+    padding: 0 16px;
+  }
+
+  .topbar__menu {
+    display: grid;
+  }
+
+  .topbar__logo {
+    display: inline-flex;
+  }
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\layout\Topbar.jsx ===
+
+import { Link } from 'react-router-dom';
+import Icon from '@/components/ui/Icon';
+import Logo from '@/components/ui/Logo';
+import UserMenu from './UserMenu';
+import './Topbar.css';
+
+export default function Topbar({ onMenuClick }) {
+  return (
+    <header className="topbar">
+      <button type="button" className="topbar__menu" onClick={onMenuClick} aria-label="Open navigation">
+        <Icon name="menu" size={22} />
+      </button>
+      <Link to="/" className="topbar__logo" aria-label="Readora dashboard"><Logo size={28} /></Link>
+      <div className="topbar__spacer" />
+      <UserMenu />
+    </header>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\layout\UserMenu.css ===
+
+.user-menu {
+  position: relative;
+}
+
+.user-menu__trigger {
+  display: inline-flex;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  transition: border-color 0.15s;
+}
+
+.user-menu__trigger:hover,
+.user-menu__trigger[aria-expanded='true'] {
+  border-color: var(--color-primary-ring);
+}
+
+.user-menu__panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 60;
+  width: 260px;
+  padding: 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+  animation: user-menu-in 0.12s ease-out;
+}
+
+.user-menu__identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 14px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.user-menu__text {
+  min-width: 0;
+}
+
+.user-menu__name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-menu__email {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text);
+  font-weight: 500;
+  text-align: left;
+}
+
+.user-menu__item:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.user-menu__item--danger {
+  color: var(--color-danger);
+}
+
+.user-menu__item--danger:hover {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+@keyframes user-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\layout\UserMenu.jsx ===
+
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import Avatar from '@/components/ui/Avatar';
+import Icon from '@/components/ui/Icon';
+import { ROUTES } from '@/constants/routes';
+import { useAuth } from '@/context/AuthContext';
+import './UserMenu.css';
+
+/** Avatar button (top right). Opens a small menu: edit account page + sign out. */
+export default function UserMenu() {
+  const { user, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef(null);
+
+  // Close on outside click or ESC
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const handleClick = (event) => {
+      if (containerRef.current && !containerRef.current.contains(event.target)) setOpen(false);
+    };
+    const handleKey = (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleClick);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleClick);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="user-menu" ref={containerRef}>
+      <button
+        type="button"
+        className="user-menu__trigger"
+        onClick={() => setOpen((value) => !value)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Account menu"
+      >
+        <Avatar name={user?.name} size={40} />
+      </button>
+
+      {open && (
+        <div className="user-menu__panel" role="menu">
+          <div className="user-menu__identity">
+            <Avatar name={user?.name} size={44} />
+            <div className="user-menu__text">
+              <p className="user-menu__name">{user?.name}</p>
+              <p className="user-menu__email">{user?.email}</p>
+            </div>
+          </div>
+
+          <Link to={ROUTES.profile} className="user-menu__item" role="menuitem" onClick={() => setOpen(false)}>
+            <Icon name="user" size={18} />
+            Edit account
+          </Link>
+          <button type="button" className="user-menu__item user-menu__item--danger" role="menuitem" onClick={logout}>
+            <Icon name="logout" size={18} />
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\orders\OrderBadges.jsx ===
+
+import Badge from '@/components/ui/Badge';
+import { findOption, getOptionLabel, ORDER_STATUSES, PAYMENT_STATUSES } from '@/constants/orders';
+
+export function OrderStatusBadge({ value }) {
+  return <Badge tone={findOption(ORDER_STATUSES, value)?.tone ?? 'neutral'}>{getOptionLabel(ORDER_STATUSES, value)}</Badge>;
+}
+
+export function PaymentStatusBadge({ value }) {
+  return (
+    <Badge tone={findOption(PAYMENT_STATUSES, value)?.tone ?? 'neutral'}>{getOptionLabel(PAYMENT_STATUSES, value)}</Badge>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\orders\OrdersTable.jsx ===
+
+import { Link } from 'react-router-dom';
+import { buttonClass } from '@/components/ui/Button';
+import DataTable from '@/components/ui/DataTable';
+import Icon from '@/components/ui/Icon';
+import { ROUTES } from '@/constants/routes';
+import { formatCurrency, humanize } from '@/utils/format';
+import { OrderStatusBadge, PaymentStatusBadge } from './OrderBadges';
+
+/** Orders table, reused by the Orders page and the dashboard ("recent orders"). */
+export default function OrdersTable({ orders, loading, error, onRetry, emptyTitle, emptyDescription, compact = false }) {
+  const columns = [
+    { key: 'id', header: 'ID', width: 80, render: (order) => `#${order.id}` },
+    { key: 'userName', header: 'User', render: (order) => <span className="table__strong">{order.userName}</span> },
+    { key: 'orderStatus', header: 'Order status', render: (order) => <OrderStatusBadge value={order.orderStatus} /> },
+    {
+      key: 'paymentStatus',
+      header: 'Payment status',
+      render: (order) => <PaymentStatusBadge value={order.paymentStatus} />,
+    },
+    { key: 'totalAmount', header: 'Total amount', render: (order) => formatCurrency(order.totalAmount) },
+    ...(compact
+      ? []
+      : [
+          { key: 'address', header: 'Address' },
+          { key: 'paymentMethod', header: 'Payment method', render: (order) => humanize(order.paymentMethod) },
+        ]),
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      className: 'table__cell--sticky',
+      render: (order) => (
+        <Link
+          to={ROUTES.orderEdit(order.id)}
+          className={buttonClass({ variant: 'ghost', size: 'sm' })}
+          aria-label={`Edit order ${order.id}`}
+        >
+          <Icon name="edit" size={16} />
+          <span>Edit</span>
+        </Link>
+      ),
+    },
+  ];
+
+  return (
+    <DataTable
+      columns={columns}
+      rows={orders}
+      loading={loading}
+      error={error}
+      onRetry={onRetry}
+      emptyTitle={emptyTitle}
+      emptyDescription={emptyDescription}
+    />
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Avatar.css ===
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #8fb4ff, var(--color-primary));
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Avatar.jsx ===
+
+import { getInitials } from '@/utils/format';
+import './Avatar.css';
+
+/** Round avatar with the admin's initials. */
+export default function Avatar({ name, size = 40 }) {
+  return (
+    <span className="avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }} aria-hidden="true">
+      {getInitials(name)}
+    </span>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Badge.css ===
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badge--neutral {
+  background: var(--color-surface-muted);
+  color: var(--color-text-soft);
+}
+
+.badge--primary {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.badge--success {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.badge--warning {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.badge--danger {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Badge.jsx ===
+
+import { cx } from '@/utils/classNames';
+import './Badge.css';
+
+/** tone: neutral | primary | success | warning | danger */
+export default function Badge({ tone = 'neutral', children }) {
+  return <span className={cx('badge', `badge--${tone}`)}>{children}</span>;
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Button.css ===
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 22px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
+
+.btn--sm {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+
+.btn--full {
+  width: 100%;
+}
+
+.btn--primary {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  color: #fff;
+}
+
+.btn--secondary {
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.btn--secondary:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.btn--ghost {
+  background: transparent;
+  color: var(--color-primary);
+}
+
+.btn--ghost:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+}
+
+.btn--danger {
+  background: var(--color-danger);
+  color: #fff;
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: var(--color-danger-hover);
+  color: #fff;
+}
+
+.btn--danger-ghost {
+  background: transparent;
+  color: var(--color-danger);
+}
+
+.btn--danger-ghost:hover:not(:disabled) {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-hover);
+}
+
+/* Disabled look from the Figma "Login - Default" screen: light grey pill */
+.btn:disabled {
+  cursor: not-allowed;
+}
+
+.btn--primary:disabled,
+.btn--danger:disabled {
+  background: var(--color-surface-muted);
+  color: #98a2b3;
+}
+
+.btn--secondary:disabled,
+.btn--ghost:disabled,
+.btn--danger-ghost:disabled {
+  opacity: 0.55;
+}
+
+/* Keeps the spinner visible (and not grey) while loading */
+.btn[aria-busy='true']:disabled {
+  cursor: progress;
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Button.jsx ===
+
+import { cx } from '@/utils/classNames';
+import Spinner from './Spinner';
+import './Button.css';
+
+/** Class names for a button, so a <Link> can look exactly like a <Button>. */
+export const buttonClass = ({ variant = 'primary', size = 'md', fullWidth = false, className } = {}) =>
+  cx('btn', `btn--${variant}`, `btn--${size}`, fullWidth && 'btn--full', className);
+
+/**
+ * variant: primary | secondary | ghost | danger | danger-ghost
+ * size:    md | sm
+ */
+export default function Button({
+  variant = 'primary',
+  size = 'md',
+  loading = false,
+  fullWidth = false,
+  leftIcon = null,
+  type = 'button',
+  className,
+  disabled,
+  children,
+  ...rest
+}) {
+  return (
+    <button
+      type={type}
+      className={buttonClass({ variant, size, fullWidth, className })}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...rest}
+    >
+      {loading ? <Spinner size={16} /> : leftIcon}
+      <span>{children}</span>
+    </button>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\ConfirmDialog.jsx ===
+
+import Button from './Button';
+import Modal from './Modal';
+
+/**
+ * "Are you sure?" dialog. Used before every delete.
+ * tone: 'danger' (red confirm button) | 'primary'
+ */
+export default function ConfirmDialog({
+  open,
+  title = 'Are you sure?',
+  message,
+  confirmLabel = 'Delete',
+  cancelLabel = 'Cancel',
+  tone = 'danger',
+  loading = false,
+  onConfirm,
+  onCancel,
+}) {
+  return (
+    <Modal
+      open={open}
+      title={title}
+      size="sm"
+      busy={loading}
+      onClose={onCancel}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onCancel} disabled={loading}>
+            {cancelLabel}
+          </Button>
+          <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm} loading={loading}>
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      <p>{message}</p>
+    </Modal>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\DataTable.css ===
+
+.table-wrap {
+  overflow-x: auto;
+  transition: opacity 0.15s;
+}
+
+.table-wrap--refreshing {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.table th {
+  padding: 12px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+  background: #fafbfd;
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table tbody tr:hover td {
+  background: #fafbfd;
+}
+
+.table__cell--right {
+  text-align: right;
+}
+
+.table__strong {
+  font-weight: 600;
+}
+
+.table__ellipsis {
+  display: block;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-soft);
+}
+
+.skeleton {
+  display: block;
+  height: 14px;
+  width: 70%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--color-surface-muted) 25%, #e9edf3 50%, var(--color-surface-muted) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* The actions column stays visible when the table scrolls sideways on narrow screens */
+.table__cell--sticky {
+  position: sticky;
+  right: 0;
+  background: var(--color-surface);
+  box-shadow: -8px 0 8px -8px rgba(16, 24, 40, 0.12);
+}
+
+th.table__cell--sticky {
+  background: #fafbfd;
+}
+
+.table tbody tr:hover td.table__cell--sticky {
+  background: #fafbfd;
+}
+
+.table__nowrap {
+  white-space: nowrap;
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\DataTable.jsx ===
+
+import { cx } from '@/utils/classNames';
+import EmptyState from './EmptyState';
+import ErrorState from './ErrorState';
+import './DataTable.css';
+
+const SKELETON_ROWS = 5;
+
+/**
+ * Generic table.
+ * columns: [{ key, header, render?(row), align?: 'left'|'right', width?, className? }]
+ * Shows skeleton rows while loading, an error state with retry, or an empty state.
+ */
+export default function DataTable({
+  columns,
+  rows,
+  rowKey = 'id',
+  loading = false,
+  error = null,
+  onRetry,
+  emptyTitle = 'Nothing here yet',
+  emptyDescription,
+  emptyAction,
+}) {
+  if (error && !rows?.length) return <ErrorState message={error.message} onRetry={onRetry} />;
+
+  const isFirstLoad = loading && !rows?.length;
+  if (!isFirstLoad && !loading && rows && rows.length === 0) {
+    return <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />;
+  }
+
+  return (
+    <div className={cx('table-wrap', loading && !isFirstLoad && 'table-wrap--refreshing')}>
+      <table className="table">
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <th
+                key={column.key}
+                scope="col"
+                className={cx(column.align === 'right' && 'table__cell--right', column.className)}
+                style={column.width ? { width: column.width } : undefined}
+              >
+                {column.header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {isFirstLoad
+            ? Array.from({ length: SKELETON_ROWS }, (_, index) => (
+                <tr key={index} aria-hidden="true">
+                  {columns.map((column) => (
+                    <td key={column.key}>
+                      <span className="skeleton" />
+                    </td>
+                  ))}
+                </tr>
+              ))
+            : rows.map((row) => (
+                <tr key={row[rowKey]}>
+                  {columns.map((column) => (
+                    <td
+                      key={column.key}
+                      className={cx(column.align === 'right' && 'table__cell--right', column.className)}
+                    >
+                      {column.render ? column.render(row) : row[column.key]}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\EmptyState.jsx ===
+
+import Icon from './Icon';
+import './StateMessage.css';
+
+export default function EmptyState({ icon = 'search', title, description, action }) {
+  return (
+    <div className="state-message">
+      <span className="state-message__icon">
+        <Icon name={icon} size={24} />
+      </span>
+      <p className="state-message__title">{title}</p>
+      {description && <p className="state-message__text">{description}</p>}
+      {action}
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\ErrorState.jsx ===
+
+import Button from './Button';
+import Icon from './Icon';
+import './StateMessage.css';
+
+/** Shown when a request failed. Offers a retry button. */
+export default function ErrorState({ message = 'Something went wrong while loading the data.', onRetry }) {
+  return (
+    <div className="state-message state-message--error">
+      <span className="state-message__icon">
+        <Icon name="alert" size={24} />
+      </span>
+      <p className="state-message__title">Could not load data</p>
+      <p className="state-message__text">{message}</p>
+      {onRetry && (
+        <Button variant="secondary" size="sm" onClick={onRetry}>
+          Try again
+        </Button>
+      )}
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Field.jsx ===
+
+import { cx } from '@/utils/classNames';
+import './form.css';
+
+/** Label + control + error/hint message. Wrap any input-like component with it. */
+export default function Field({ label, htmlFor, required = false, error, hint, className, children }) {
+  return (
+    <div className={cx('field', className)}>
+      {label && (
+        <label className="field__label" htmlFor={htmlFor}>
+          {label}
+          {required && (
+            <span className="field__req" aria-hidden="true">
+              *
+            </span>
+          )}
+        </label>
+      )}
+      {children}
+      {error ? (
+        <p className="field__error" id={htmlFor ? `${htmlFor}-error` : undefined} role="alert">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="field__hint">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\form.css ===
+
+/* ---------- Field (label + control + message) ---------- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.field__req {
+  margin-left: 2px;
+  color: var(--color-danger);
+}
+
+.field__error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-danger);
+}
+
+.field__hint {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Control (the bordered box around input / select / textarea) ---------- */
+.control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.control:hover {
+  border-color: var(--color-border-strong);
+}
+
+.control:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 4px var(--color-primary-ring);
+}
+
+.control--error,
+.control--error:hover {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+.control--error:focus-within {
+  box-shadow: 0 0 0 4px rgba(217, 45, 32, 0.14);
+}
+
+.control--disabled {
+  background: var(--color-surface-muted);
+  opacity: 0.7;
+}
+
+.control__icon {
+  flex: none;
+  color: var(--color-text-muted);
+  display: inline-flex;
+}
+
+.control:focus-within .control__icon {
+  color: var(--color-primary);
+}
+
+.control--error .control__icon {
+  color: var(--color-danger);
+}
+
+.control__prefix {
+  flex: none;
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  padding-right: 12px;
+  margin-right: 2px;
+  border-right: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.control__input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+}
+
+.control__input:focus-visible {
+  outline: none; /* the surrounding .control already shows the focus ring */
+}
+
+.control__input::placeholder {
+  color: #98a2b3;
+}
+
+.control__input:disabled {
+  cursor: not-allowed;
+}
+
+.control__addon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.control__error-badge {
+  flex: none;
+  display: inline-flex;
+  color: var(--color-danger);
+}
+
+.control__toggle {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  border-radius: 6px;
+}
+
+.control__toggle:hover {
+  color: var(--color-text);
+}
+
+/* ---------- Select ---------- */
+.control--select {
+  padding-right: 10px;
+}
+
+.control--select .control__input {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  padding-right: 22px;
+}
+
+.control--select .control__input:invalid,
+.control__input--placeholder {
+  color: #98a2b3;
+}
+
+.control__chevron {
+  position: absolute;
+  right: 12px;
+  pointer-events: none;
+  color: var(--color-text-muted);
+  display: inline-flex;
+}
+
+/* ---------- Textarea ---------- */
+.control--textarea {
+  align-items: flex-start;
+  padding: 0 14px;
+}
+
+.control__input--textarea {
+  height: auto;
+  min-height: 96px;
+  padding: 12px 0;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+/* ---------- Radio cards (Payment status / Order status) ---------- */
+.radio-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.radio-group__legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.radio-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.radio-card:hover:not(.radio-card--disabled) {
+  border-color: var(--color-border-strong);
+}
+
+.radio-card--checked {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.radio-card--disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  background: var(--color-surface-muted);
+}
+
+.radio-card:has(input:focus-visible) {
+  box-shadow: 0 0 0 4px var(--color-primary-ring);
+}
+
+.radio-card__input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.radio-card__dot {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 50%;
+  background: var(--color-surface);
+  display: grid;
+  place-items: center;
+}
+
+.radio-card--checked .radio-card__dot {
+  border-color: var(--color-primary);
+}
+
+.radio-card--checked .radio-card__dot::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.radio-card__label {
+  font-weight: 600;
+}
+
+.radio-card__description {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Image upload ---------- */
+.image-upload {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+
+.image-upload--drag {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.image-upload--error {
+  border-color: var(--color-danger);
+}
+
+.image-upload__preview {
+  flex: none;
+  width: 64px;
+  height: 88px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--color-surface-muted);
+  display: grid;
+  place-items: center;
+  color: var(--color-text-muted);
+}
+
+.image-upload__preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.image-upload__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.image-upload__text {
+  font-size: 13px;
+  color: var(--color-text-soft);
+}
+
+.image-upload__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.image-upload__file {
+  display: none;
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Icon.jsx ===
+
+/**
+ * Minimal stroke icon set (24x24). Add a new icon by adding an entry to ICONS.
+ * Usage: <Icon name="search" size={18} />
+ */
+const ICONS = {
+  home: ['M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'],
+  book: ['M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20'],
+  tag: [
+    'M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z',
+    'M7.5 7.5h.01',
+  ],
+  package: [
+    'M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z',
+    'M12 22V12',
+    'm3.3 7 8.7 5 8.7-5',
+    'm7.5 4.27 9 5.15',
+  ],
+  search: ['m21 21-4.34-4.34', 'M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0z'],
+  mail: ['M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'm3 7 9 6 9-6'],
+  lock: ['M5 11h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z', 'M8 11V7a4 4 0 1 1 8 0v4'],
+  eye: ['M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z', 'M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'],
+  eyeOff: [
+    'M9.9 4.24A9.1 9.1 0 0 1 12 4c6.4 0 10 8 10 8a17 17 0 0 1-2.4 3.3',
+    'M6.6 6.6A16.6 16.6 0 0 0 2 12s3.6 8 10 8a9.7 9.7 0 0 0 5.4-1.6',
+    'M14.1 14.1a3 3 0 1 1-4.2-4.2',
+    'm2 2 20 20',
+  ],
+  plus: ['M12 5v14', 'M5 12h14'],
+  edit: ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'],
+  trash: [
+    'M3 6h18',
+    'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6',
+    'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+    'M10 11v6',
+    'M14 11v6',
+  ],
+  x: ['M18 6 6 18', 'm6 6 12 12'],
+  chevronDown: ['m6 9 6 6 6-6'],
+  chevronRight: ['m9 18 6-6-6-6'],
+  chevronLeft: ['m15 18-6-6 6-6'],
+  logout: ['M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4', 'm16 17 5-5-5-5', 'M21 12H9'],
+  user: ['M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2', 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z'],
+  users: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75'],
+  menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
+  image: [
+    'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z',
+    'M9 8.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z',
+    'm21 15-5-5L5 21',
+  ],
+  alert: ['M12 8v4', 'M12 16h.01', 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z'],
+  check: ['M20 6 9 17l-5-5'],
+  star: ['m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z'],
+  upload: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'm17 8-5-5-5 5', 'M12 3v12'],
+  clock: ['M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z', 'M12 6v6l4 2'],
+};
+
+export default function Icon({ name, size = 20, strokeWidth = 1.8, className }) {
+  const paths = ICONS[name];
+  if (!paths) return null;
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+    >
+      {paths.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\ImageUpload.jsx ===
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BOOK_LIMITS, IMAGE_TYPES } from '@/constants/books';
+import { cx } from '@/utils/classNames';
+import Button from './Button';
+import Icon from './Icon';
+import './form.css';
+
+/**
+ * Optional image picker (click or drag & drop) with preview.
+ *  - file:        the newly chosen File (or null)
+ *  - existingUrl: image that is already saved on the server (edit page)
+ *  - onSelect(file) / onRemove() / onReject(message)
+ */
+export default function ImageUpload({ id, file, existingUrl, onSelect, onRemove, onReject, error }) {
+  const inputRef = useRef(null);
+  const [dragging, setDragging] = useState(false);
+
+  const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : existingUrl || null), [file, existingUrl]);
+
+  // Free the temporary browser URL created for the preview
+  useEffect(
+    () => () => {
+      if (file && previewUrl) URL.revokeObjectURL(previewUrl);
+    },
+    [file, previewUrl],
+  );
+
+  const handleFile = (candidate) => {
+    if (!candidate) return;
+    if (!IMAGE_TYPES.includes(candidate.type)) {
+      onReject('Only JPG, PNG or WEBP images are allowed');
+      return;
+    }
+    if (candidate.size > BOOK_LIMITS.imageMaxMb * 1024 * 1024) {
+      onReject(`Image must be smaller than ${BOOK_LIMITS.imageMaxMb} MB`);
+      return;
+    }
+    onSelect(candidate);
+  };
+
+  const handleInputChange = (event) => {
+    handleFile(event.target.files && event.target.files[0]);
+    event.target.value = ''; // allows choosing the same file again
+  };
+
+  const handleDrop = (event) => {
+    event.preventDefault();
+    setDragging(false);
+    handleFile(event.dataTransfer.files && event.dataTransfer.files[0]);
+  };
+
+  return (
+    <div
+      className={cx('image-upload', dragging && 'image-upload--drag', error && 'image-upload--error')}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={handleDrop}
+    >
+      <div className="image-upload__preview">
+        {previewUrl ? <img src={previewUrl} alt="Book cover preview" /> : <Icon name="image" size={26} />}
+      </div>
+
+      <div className="image-upload__body">
+        <p className="image-upload__text">
+          {previewUrl ? 'Drop another image to replace it' : 'Drag an image here or choose a file'}
+          <br />
+          JPG, PNG or WEBP Â· max {BOOK_LIMITS.imageMaxMb} MB
+        </p>
+        <div className="image-upload__actions">
+          <Button size="sm" variant="secondary" leftIcon={<Icon name="upload" size={16} />} onClick={() => inputRef.current.click()}>
+            {previewUrl ? 'Change image' : 'Choose image'}
+          </Button>
+          {previewUrl && (
+            <Button size="sm" variant="danger-ghost" onClick={onRemove}>
+              Remove
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <input
+        ref={inputRef}
+        id={id}
+        className="image-upload__file"
+        type="file"
+        accept={IMAGE_TYPES.join(',')}
+        onChange={handleInputChange}
+      />
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Logo.css ===
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo__mark {
+  display: block;
+  object-fit: contain;
+}
+
+.logo__name {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Logo.jsx ===
+
+import { APP_NAME } from '@/constants/app';
+import { cx } from '@/utils/classNames';
+import './Logo.css';
+
+/** The logo lives in public/images/logo.svg (replace that file with the one from Figma). */
+export default function Logo({ size = 32, showName = true, className }) {
+  return (
+    <span className={cx('logo', className)}>
+      <img src="/images/logo.svg" alt={showName ? '' : APP_NAME} width={size} height={size} className="logo__mark" />
+      {showName && <span className="logo__name">{APP_NAME}</span>}
+    </span>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Modal.css ===
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(2px);
+  animation: modal-fade 0.15s ease-out;
+}
+
+.modal {
+  width: 100%;
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  background: var(--color-surface);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-pop);
+  animation: modal-pop 0.18s ease-out;
+}
+
+.modal--sm {
+  max-width: 400px;
+}
+
+.modal--md {
+  max-width: 480px;
+}
+
+.modal--lg {
+  max-width: 760px;
+}
+
+.modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 24px 0;
+}
+
+.modal__title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.modal__close {
+  display: inline-flex;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.modal__close:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.modal__body {
+  padding: 16px 24px 4px;
+  color: var(--color-text-soft);
+}
+
+.modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 20px 24px 24px;
+}
+
+@keyframes modal-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Modal.jsx ===
+
+import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { cx } from '@/utils/classNames';
+import Icon from './Icon';
+import './Modal.css';
+
+/**
+ * Centered dialog. Closes with ESC or a click on the backdrop (unless `busy`).
+ * `footer` is rendered at the bottom (usually the action buttons).
+ */
+export default function Modal({ open, title, onClose, busy = false, size = 'md', footer, children }) {
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const handleKey = (event) => {
+      if (event.key === 'Escape' && !busy) onClose();
+    };
+    document.addEventListener('keydown', handleKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open, busy, onClose]);
+
+  if (!open) return null;
+
+  return createPortal(
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !busy) onClose();
+      }}
+    >
+      <div className={cx('modal', `modal--${size}`)} role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <header className="modal__header">
+          <h2 className="modal__title" id="modal-title">
+            {title}
+          </h2>
+          <button type="button" className="modal__close" onClick={onClose} disabled={busy} aria-label="Close">
+            <Icon name="x" size={18} />
+          </button>
+        </header>
+        <div className="modal__body">{children}</div>
+        {footer && <footer className="modal__footer">{footer}</footer>}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Pagination.css ===
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--color-border);
+}
+
+.pagination__summary {
+  color: var(--color-text-soft);
+  font-weight: 500;
+}
+
+.pagination__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.pagination__size {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text-muted);
+}
+
+.pagination__size .control {
+  min-height: 36px;
+  min-width: 84px;
+  border-radius: 10px;
+}
+
+.pagination__size .control__input {
+  height: 34px;
+}
+
+.pagination__pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pagination__btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-soft);
+  font-weight: 600;
+}
+
+.pagination__btn:hover:not(:disabled):not(.pagination__btn--active) {
+  background: var(--color-surface-muted);
+}
+
+.pagination__btn--active {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.pagination__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pagination__gap {
+  padding: 0 4px;
+  color: var(--color-text-muted);
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Pagination.jsx ===
+
+import { PAGE_SIZES } from '@/constants/app';
+import { cx } from '@/utils/classNames';
+import Icon from './Icon';
+import Select from './Select';
+import './Pagination.css';
+
+/** [1, 'â€¦', 4, 5, 6, 'â€¦', 20] */
+function buildPageList(page, lastPage) {
+  if (lastPage <= 7) return Array.from({ length: lastPage }, (_, i) => i + 1);
+
+  const pages = new Set([1, lastPage, page - 1, page, page + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= lastPage).sort((a, b) => a - b);
+
+  const result = [];
+  sorted.forEach((p, index) => {
+    if (index > 0 && p - sorted[index - 1] > 1) result.push('â€¦');
+    result.push(p);
+  });
+  return result;
+}
+
+export default function Pagination({ page, lastPage, total, perPage, onPageChange, onPerPageChange }) {
+  if (!total) return null;
+
+  const from = (page - 1) * perPage + 1;
+  const to = Math.min(page * perPage, total);
+
+  return (
+    <div className="pagination">
+      <p className="pagination__summary">
+        Showing {from} to {to} of {total} results
+      </p>
+
+      <div className="pagination__controls">
+        <label className="pagination__size">
+          <span>Per page</span>
+          <Select
+            value={String(perPage)}
+            onChange={(event) => onPerPageChange(Number(event.target.value))}
+            options={PAGE_SIZES.map((size) => ({ value: String(size), label: String(size) }))}
+            aria-label="Rows per page"
+          />
+        </label>
+
+        {lastPage > 1 && (
+          <nav className="pagination__pages" aria-label="Pagination">
+            <button
+              type="button"
+              className="pagination__btn"
+              onClick={() => onPageChange(page - 1)}
+              disabled={page <= 1}
+              aria-label="Previous page"
+            >
+              <Icon name="chevronLeft" size={16} />
+            </button>
+
+            {buildPageList(page, lastPage).map((item, index) =>
+              item === 'â€¦' ? (
+                <span key={`gap-${index}`} className="pagination__gap">
+                  â€¦
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  className={cx('pagination__btn', item === page && 'pagination__btn--active')}
+                  onClick={() => onPageChange(item)}
+                  aria-current={item === page ? 'page' : undefined}
+                >
+                  {item}
+                </button>
+              ),
+            )}
+
+            <button
+              type="button"
+              className="pagination__btn"
+              onClick={() => onPageChange(page + 1)}
+              disabled={page >= lastPage}
+              aria-label="Next page"
+            >
+              <Icon name="chevronRight" size={16} />
+            </button>
+          </nav>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\PasswordInput.jsx ===
+
+import { useState } from 'react';
+import Icon from './Icon';
+import TextInput from './TextInput';
+
+/** TextInput with the "eye" button that shows / hides the password. */
+export default function PasswordInput(props) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <TextInput
+      leftIcon="lock"
+      {...props}
+      type={visible ? 'text' : 'password'}
+      rightAddon={
+        <button
+          type="button"
+          className="control__toggle"
+          onClick={() => setVisible((value) => !value)}
+          aria-label={visible ? 'Hide password' : 'Show password'}
+          tabIndex={-1}
+        >
+          <Icon name={visible ? 'eyeOff' : 'eye'} size={18} />
+        </button>
+      }
+    />
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\RadioCardGroup.jsx ===
+
+import { cx } from '@/utils/classNames';
+import './form.css';
+
+/**
+ * Radio buttons displayed as cards.
+ * options: [{ value, label, description?, disabled? }]
+ */
+export default function RadioCardGroup({ name, legend, required = false, value, onChange, options, error, hint, disabled = false }) {
+  return (
+    <fieldset className="radio-group" disabled={disabled}>
+      <legend className="radio-group__legend">
+        {legend}
+        {required && (
+          <span className="field__req" aria-hidden="true">
+            *
+          </span>
+        )}
+      </legend>
+
+      {options.map((option) => {
+        const checked = option.value === value;
+        const isDisabled = disabled || option.disabled;
+        return (
+          <label
+            key={option.value}
+            className={cx('radio-card', checked && 'radio-card--checked', isDisabled && 'radio-card--disabled')}
+          >
+            <input
+              className="radio-card__input"
+              type="radio"
+              name={name}
+              value={option.value}
+              checked={checked}
+              disabled={isDisabled}
+              onChange={() => onChange(option.value)}
+            />
+            <span className="radio-card__dot" />
+            <span>
+              <span className="radio-card__label">{option.label}</span>
+              {option.description && <span className="radio-card__description"> Â· {option.description}</span>}
+            </span>
+          </label>
+        );
+      })}
+
+      {error ? (
+        <p className="field__error" role="alert">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="field__hint">{hint}</p>
+      ) : null}
+    </fieldset>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\SearchInput.jsx ===
+
+import { useEffect, useRef, useState } from 'react';
+import Icon from './Icon';
+import TextInput from './TextInput';
+
+/**
+ * Search box that waits until the user stops typing before calling onChange.
+ * `value` is the committed value (e.g. from the URL); typing is kept in local state.
+ * `sanitize` optionally cleans the typed text (e.g. digits only).
+ */
+export default function SearchInput({ value, onChange, placeholder = 'Search...', delay = 400, sanitize, ...rest }) {
+  const [text, setText] = useState(value);
+  const lastEmitted = useRef(value);
+
+  // The committed value changed from outside (reset button, back button...) -> show it
+  useEffect(() => {
+    if (value !== lastEmitted.current) {
+      lastEmitted.current = value;
+      setText(value);
+    }
+  }, [value]);
+
+  // Debounce typing
+  useEffect(() => {
+    if (text === lastEmitted.current) return undefined;
+    const timer = setTimeout(() => {
+      lastEmitted.current = text;
+      onChange(text);
+    }, delay);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, delay]);
+
+  const handleChange = (event) => {
+    const next = sanitize ? sanitize(event.target.value) : event.target.value;
+    setText(next);
+  };
+
+  const clear = () => {
+    lastEmitted.current = '';
+    setText('');
+    onChange('');
+  };
+
+  return (
+    <TextInput
+      type="text"
+      role="searchbox"
+      leftIcon="search"
+      value={text}
+      onChange={handleChange}
+      placeholder={placeholder}
+      autoComplete="off"
+      rightAddon={
+        text ? (
+          <button type="button" className="control__toggle" onClick={clear} aria-label="Clear search">
+            <Icon name="x" size={16} />
+          </button>
+        ) : null
+      }
+      {...rest}
+    />
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Select.jsx ===
+
+import { cx } from '@/utils/classNames';
+import Icon from './Icon';
+import './form.css';
+
+/**
+ * Native <select> with the app's look.
+ * options: [{ value, label }]   placeholder: text of the empty first option (optional)
+ */
+export default function Select({ id, options, placeholder, value, error, disabled = false, className, ...rest }) {
+  const showPlaceholder = placeholder && (value === '' || value === undefined || value === null);
+
+  return (
+    <div className={cx('control control--select', error && 'control--error', disabled && 'control--disabled', className)}>
+      <select
+        id={id}
+        className={cx('control__input', showPlaceholder && 'control__input--placeholder')}
+        value={value ?? ''}
+        disabled={disabled}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error && id ? `${id}-error` : undefined}
+        {...rest}
+      >
+        {placeholder && <option value="">{placeholder}</option>}
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <span className="control__chevron">
+        <Icon name="chevronDown" size={18} />
+      </span>
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Spinner.css ===
+
+.spinner {
+  display: inline-block;
+  flex: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spinner-rotate 0.7s linear infinite;
+}
+
+@keyframes spinner-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Spinner.jsx ===
+
+import './Spinner.css';
+
+export default function Spinner({ size = 20 }) {
+  return <span className="spinner" style={{ width: size, height: size }} role="progressbar" aria-label="Loading" />;
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\StateMessage.css ===
+
+.state-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 20px;
+  text-align: center;
+}
+
+.state-message__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.state-message--error .state-message__icon {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.state-message__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.state-message__text {
+  max-width: 360px;
+  margin-bottom: 8px;
+  color: var(--color-text-muted);
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Textarea.jsx ===
+
+import { cx } from '@/utils/classNames';
+import './form.css';
+
+export default function Textarea({ id, error, disabled = false, className, ...rest }) {
+  return (
+    <div className={cx('control control--textarea', error && 'control--error', disabled && 'control--disabled', className)}>
+      <textarea
+        id={id}
+        className="control__input control__input--textarea"
+        disabled={disabled}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error && id ? `${id}-error` : undefined}
+        {...rest}
+      />
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\TextInput.jsx ===
+
+import { cx } from '@/utils/classNames';
+import Icon from './Icon';
+import './form.css';
+
+/**
+ * Text input with optional left icon, text prefix (e.g. "$") and right addon.
+ * Pass `error` (string) to show the red state used in the Figma error screen.
+ */
+export default function TextInput({
+  id,
+  leftIcon,
+  prefix,
+  rightAddon,
+  error,
+  disabled = false,
+  className,
+  ...rest
+}) {
+  return (
+    <div className={cx('control', error && 'control--error', disabled && 'control--disabled', className)}>
+      {leftIcon && (
+        <span className="control__icon">
+          <Icon name={leftIcon} size={18} />
+        </span>
+      )}
+      {prefix && <span className="control__prefix">{prefix}</span>}
+      <input
+        id={id}
+        className="control__input"
+        disabled={disabled}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error && id ? `${id}-error` : undefined}
+        {...rest}
+      />
+      {rightAddon && <span className="control__addon">{rightAddon}</span>}
+      {error && (
+        <span className="control__error-badge">
+          <Icon name="alert" size={18} />
+        </span>
+      )}
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\components\ui\Toast.css ===
+
+.toast-stack {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(380px, calc(100vw - 40px));
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left-width: 4px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+  animation: toast-in 0.2s ease-out;
+}
+
+.toast--success {
+  border-left-color: var(--color-success);
+}
+
+.toast--success > svg {
+  color: var(--color-success);
+}
+
+.toast--error {
+  border-left-color: var(--color-danger);
+}
+
+.toast--error > svg {
+  color: var(--color-danger);
+}
+
+.toast--info {
+  border-left-color: var(--color-primary);
+}
+
+.toast__message {
+  flex: 1;
+  font-weight: 500;
+}
+
+.toast__close {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  border-radius: 6px;
+}
+
+.toast__close:hover {
+  color: var(--color-text);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\config\endpoints.js ===
+
+/**
+ * ALL backend routes live here.
+ * If your backend uses different URLs, this is the first file to edit.
+ * (Field names are adjusted in services/mappers.js)
+ */
+export const ENDPOINTS = {
+  auth: {
+    login: '/admin/login',
+    logout: '/admin/logout',
+    me: '/admin/me',
+    profile: '/admin/profile',
+    password: '/admin/password',
+  },
+  books: {
+    collection: '/admin/books',
+    item: (id) => `/admin/books/${id}`,
+  },
+  categories: {
+    collection: '/admin/categories',
+    item: (id) => `/admin/categories/${id}`,
+  },
+  orders: {
+    collection: '/admin/orders',
+    item: (id) => `/admin/orders/${id}`,
+  },
+};
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\config\env.js ===
+
+const toBool = (value) => String(value).toLowerCase() === 'true';
+
+export const env = {
+  apiUrl: import.meta.env.VITE_API_URL || '/api',
+  mediaUrl: import.meta.env.VITE_MEDIA_URL || '/storage',
+  useMock: toBool(import.meta.env.VITE_USE_MOCK),
+};
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\constants\app.js ===
+
+export const APP_NAME = 'Readora';
+export const CURRENCY = 'USD';
+export const PAGE_SIZES = [10, 25, 50];
+export const DEFAULT_PAGE_SIZE = 10;
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\constants\books.js ===
+
+export const BOOK_LIMITS = {
+  nameMax: 150,
+  authorMax: 100,
+  descriptionMax: 2000,
+  quantityMax: 100000,
+  priceMax: 1000000,
+  evaluationMin: 0,
+  evaluationMax: 5,
+  imageMaxMb: 2,
+};
+
+export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+export const BOOK_SEARCH_FIELDS = [
+  { value: 'all', label: 'All fields' },
+  { value: 'name', label: 'Name' },
+  { value: 'author', label: 'Author' },
+  { value: 'quantity', label: 'Quantity' },
+  { value: 'price', label: 'Price' },
+  { value: 'id', label: 'ID' },
+];
+
+// Search fields that accept only numbers (the search box filters out letters for them)
+export const NUMERIC_SEARCH_FIELDS = ['quantity', 'price', 'id'];
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\constants\orders.js ===
+
+import { humanize } from '@/utils/format';
+
+/**
+ * The ORDER of this array matters: it is the lifecycle of an order.
+ * An order can only move forward (preparation -> sent -> recipient), never backwards.
+ * `value` must match what your backend returns.
+ */
+export const ORDER_STATUSES = [
+  { value: 'preparation', label: 'Preparation', tone: 'warning', description: 'The order is being prepared' },
+  { value: 'sent', label: 'Sent', tone: 'primary', description: 'The order is on its way' },
+  { value: 'recipient', label: 'Received', tone: 'success', description: 'The customer received the order' },
+];
+
+export const PAYMENT_STATUSES = [
+  { value: 'unpaid', label: 'Unpaid', tone: 'danger', description: 'Payment has not been received' },
+  { value: 'paid', label: 'Paid', tone: 'success', description: 'Payment has been received' },
+];
+
+export const getOrderStatusIndex = (value) => ORDER_STATUSES.findIndex((s) => s.value === value);
+
+export const findOption = (list, value) => list.find((item) => item.value === value);
+
+export const getOptionLabel = (list, value) => findOption(list, value)?.label ?? humanize(value);
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\constants\routes.js ===
+
+export const ROUTES = {
+  login: '/login',
+  dashboard: '/',
+  books: '/books',
+  bookCreate: '/books/create',
+  bookEdit: (id) => `/books/${id}/edit`,
+  categories: '/categories',
+  orders: '/orders',
+  borrowers: '/borrowers',
+  orderEdit: (id) => `/orders/${id}/edit`,
+  profile: '/profile',
+};
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\context\AuthContext.jsx ===
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { authService } from '@/services';
+import { setUnauthorizedHandler } from '@/services/http';
+import { tokenStorage } from '@/utils/storage';
+
+const AuthContext = createContext(null);
+
+// status: 'loading' (checking saved token) | 'authenticated' | 'guest'
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [status, setStatus] = useState(tokenStorage.get() ? 'loading' : 'guest');
+
+  const clearSession = useCallback(() => {
+    tokenStorage.clear();
+    setUser(null);
+    setStatus('guest');
+  }, []);
+
+  // When any request answers 401 the session is over -> back to the login page.
+  useEffect(() => {
+    setUnauthorizedHandler(clearSession);
+  }, [clearSession]);
+
+  // On first load: if a token is saved, load the admin it belongs to.
+  useEffect(() => {
+    if (!tokenStorage.get()) return undefined;
+    let cancelled = false;
+
+    authService
+      .me()
+      .then((admin) => {
+        if (cancelled) return;
+        setUser(admin);
+        setStatus('authenticated');
+      })
+      .catch(() => {
+        if (!cancelled) clearSession();
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [clearSession]);
+
+  const login = useCallback(async (credentials) => {
+    const { user: admin } = await authService.login(credentials);
+    setUser(admin);
+    setStatus('authenticated');
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await authService.logout();
+    } catch {
+      /* even if the server call fails we still sign out locally */
+    }
+    clearSession();
+  }, [clearSession]);
+
+  const value = useMemo(
+    () => ({ user, status, login, logout, setUser }),
+    [user, status, login, logout],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error('useAuth must be used inside <AuthProvider>');
+  return context;
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\context\ToastContext.jsx ===
+
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import Icon from '@/components/ui/Icon';
+import '@/components/ui/Toast.css';
+
+const ToastContext = createContext(null);
+const TOAST_DURATION_MS = 4000;
+
+export function ToastProvider({ children }) {
+  const [toasts, setToasts] = useState([]);
+  const idRef = useRef(0);
+
+  const dismiss = useCallback((id) => {
+    setToasts((current) => current.filter((toast) => toast.id !== id));
+  }, []);
+
+  const push = useCallback(
+    (type, message) => {
+      const id = ++idRef.current;
+      setToasts((current) => [...current, { id, type, message }]);
+      setTimeout(() => dismiss(id), TOAST_DURATION_MS);
+    },
+    [dismiss],
+  );
+
+  const api = useMemo(
+    () => ({
+      success: (message) => push('success', message),
+      error: (message) => push('error', message),
+      info: (message) => push('info', message),
+    }),
+    [push],
+  );
+
+  return (
+    <ToastContext.Provider value={api}>
+      {children}
+      <div className="toast-stack" role="status" aria-live="polite">
+        {toasts.map((toast) => (
+          <div key={toast.id} className={`toast toast--${toast.type}`}>
+            <Icon name={toast.type === 'success' ? 'check' : 'alert'} size={18} />
+            <span className="toast__message">{toast.message}</span>
+            <button type="button" className="toast__close" onClick={() => dismiss(toast.id)} aria-label="Dismiss">
+              <Icon name="x" size={16} />
+            </button>
+          </div>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast() {
+  const context = useContext(ToastContext);
+  if (!context) throw new Error('useToast must be used inside <ToastProvider>');
+  return context;
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\hooks\useDocumentTitle.js ===
+
+import { useEffect } from 'react';
+import { APP_NAME } from '@/constants/app';
+
+export function useDocumentTitle(title) {
+  useEffect(() => {
+    document.title = title ? `${title} Â· ${APP_NAME}` : `${APP_NAME} Admin`;
+  }, [title]);
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\hooks\useListParams.js ===
+
+import { useCallback, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
+
+/**
+ * Keeps list filters (page, search, ...) in the URL so a refresh or the back button restores them.
+ *
+ *   const [params, setParams] = useListParams({ page: 1, search: '' });
+ *   setParams({ search: 'dune', page: 1 });
+ *
+ * `defaults` MUST be a constant defined outside the component.
+ * Values equal to their default are removed from the URL to keep it clean.
+ */
+export function useListParams(defaults) {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const params = useMemo(() => {
+    const result = { ...defaults };
+    Object.keys(defaults).forEach((key) => {
+      const raw = searchParams.get(key);
+      if (raw === null) return;
+      result[key] = typeof defaults[key] === 'number' ? Number(raw) || defaults[key] : raw;
+    });
+    return result;
+  }, [searchParams, defaults]);
+
+  const setParams = useCallback(
+    (patch) => {
+      setSearchParams(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          Object.entries(patch).forEach(([key, value]) => {
+            const isEmpty = value === undefined || value === null || value === '' || value === defaults[key];
+            if (isEmpty) next.delete(key);
+            else next.set(key, String(value));
+          });
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams, defaults],
+  );
+
+  return [params, setParams];
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\hooks\useRequest.js ===
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+/**
+ * Runs an async function and tracks { data, loading, error }.
+ * Re-runs when `deps` change or when `reload()` is called.
+ * The previous data stays on screen while reloading (no flicker).
+ */
+export function useRequest(requestFn, deps = []) {
+  const [state, setState] = useState({ data: null, loading: true, error: null });
+  const [tick, setTick] = useState(0);
+  const requestRef = useRef(requestFn);
+  requestRef.current = requestFn;
+
+  useEffect(() => {
+    let cancelled = false;
+    setState((current) => ({ ...current, loading: true, error: null }));
+
+    requestRef
+      .current()
+      .then((data) => {
+        if (!cancelled) setState({ data, loading: false, error: null });
+      })
+      .catch((error) => {
+        if (!cancelled) setState((current) => ({ ...current, loading: false, error }));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, tick]);
+
+  const reload = useCallback(() => setTick((value) => value + 1), []);
+
+  return { ...state, reload };
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\BorrowersPage.css ===
+
+.borrowers-card {
+  overflow: hidden;
+}
+
+.borrowers-card__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 24px;
+  border-bottom: 1px solid var(--color-border);
+  background: linear-gradient(110deg, #fff 0%, #f7fbff 100%);
+}
+
+.borrowers-card__eyebrow {
+  margin-bottom: 5px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.borrowers-card__summary h2 {
+  color: var(--color-text);
+  font-size: 30px;
+  line-height: 1.15;
+}
+
+.borrowers-card__summary h2 span {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.borrowers-card__icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #e9fbf3;
+  color: #079455;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.borrowers-count {
+  display: inline-flex;
+  min-width: 34px;
+  justify-content: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.borrowers-card__note {
+  padding: 14px 18px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\BorrowersPage.jsx ===
+
+import { Link } from 'react-router-dom';
+import PageHeader from '@/components/layout/PageHeader';
+import DataTable from '@/components/ui/DataTable';
+import { buttonClass } from '@/components/ui/Button';
+import { ROUTES } from '@/constants/routes';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useRequest } from '@/hooks/useRequest';
+import { ordersService } from '@/services';
+import './BorrowersPage.css';
+
+async function loadBorrowers() {
+  const first = await ordersService.list({ page: 1, perPage: 100 });
+  const pageSize = first.perPage || 100;
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, first.lastPage - 1) }, (_, index) =>
+      ordersService.list({ page: index + 2, perPage: pageSize }),
+    ),
+  );
+  const orders = [...first.items, ...rest.flatMap((page) => page.items)];
+  const counts = new Map();
+
+  orders.forEach((order) => {
+    const name = String(order.userName || '').trim();
+    if (!name) return;
+    const key = order.userId != null ? `user:${order.userId}` : `name:${name.toLocaleLowerCase()}`;
+    const current = counts.get(key) || { id: key, name, orders: 0 };
+    current.orders += 1;
+    counts.set(key, current);
+  });
+
+  return [...counts.values()].sort((a, b) => b.orders - a.orders || a.name.localeCompare(b.name));
+}
+
+export default function BorrowersPage() {
+  useDocumentTitle('Active borrowers');
+  const request = useRequest(loadBorrowers, []);
+  const rows = request.data || [];
+  const columns = [
+    { key: 'rank', header: '#', width: '64px', render: (row) => row.rank },
+    { key: 'name', header: 'Borrower', render: (row) => <span className="table__strong">{row.name}</span> },
+    { key: 'orders', header: 'Total orders', align: 'right', render: (row) => <span className="borrowers-count">{row.orders}</span> },
+  ];
+
+  const indexedRows = rows.map((row, index) => ({ ...row, rank: index + 1 }));
+
+  return (
+    <div className="page">
+      <PageHeader
+        title="Active borrowers"
+        subtitle="Borrowers ranked by the number of orders they have placed."
+        actions={<Link to={ROUTES.dashboard} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Back to dashboard</Link>}
+      />
+      <section className="card borrowers-card">
+        <div className="borrowers-card__summary">
+          <div>
+            <p className="borrowers-card__eyebrow">Borrower leaderboard</p>
+            <h2>{rows.length.toLocaleString()} <span>borrowers</span></h2>
+          </div>
+          <span className="borrowers-card__icon" aria-hidden="true">â†—</span>
+        </div>
+        <DataTable
+          columns={columns}
+          rows={indexedRows}
+          loading={request.loading}
+          error={request.error}
+          onRetry={request.reload}
+          emptyTitle="No borrowers yet"
+          emptyDescription="Customers will appear here after placing their first order."
+        />
+        <p className="borrowers-card__note">Only customers with at least one recorded order are included in this ranking.</p>
+      </section>
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\DashboardPage.css ===
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.library-inventory-card {
+  grid-column: span 2;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 22px 24px;
+  color: var(--color-text);
+  transition: transform .15s ease, border-color .15s ease;
+}
+
+.library-inventory-card:hover,
+.stock-alert-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-primary);
+  color: var(--color-text);
+}
+
+.library-inventory-card__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.library-inventory-card__metric {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.library-inventory-card__label,
+.library-inventory-card__hint {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.library-inventory-card__metric strong {
+  font-size: 29px;
+  line-height: 1.15;
+  letter-spacing: -.03em;
+}
+
+.library-inventory-card__hint { font-size: 12px; }
+.library-inventory-card__divider {
+  width: 1px;
+  height: 54px;
+  background: var(--color-border);
+}
+.library-inventory-card__skeleton { width: 64px; height: 30px; }
+
+.stock-alert-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  padding: 20px 22px;
+  border-color: #f0d7a8;
+  background: linear-gradient(135deg, #fffdfa 0%, #fff8eb 100%);
+  color: var(--color-text);
+  transition: transform .15s ease, border-color .15s ease;
+}
+.stock-alert-card__top { display: flex; align-items: center; gap: 10px; }
+.stock-alert-card__icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #fff0cf; color: #b7791f; }
+.stock-alert-card__eyebrow { color: #98651d; font-size: 12px; font-weight: 700; }
+.stock-alert-card__value { font-size: 29px; line-height: 1.15; }
+.stock-alert-card__label { color: var(--color-text-muted); font-size: 13px; }
+.stock-alert-card__hint { display: inline-flex; align-items: center; gap: 5px; margin-top: 5px; color: #98651d; font-size: 12px; font-weight: 650; }
+.stock-alert-card__skeleton { width: 58px; height: 30px; }
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.dashboard-section__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 12px;
+}
+
+.quick-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.quick-actions__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-weight: 600;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+
+.quick-actions__item:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+}
+
+.quick-actions__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.quick-actions__arrow {
+  margin-left: auto;
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 1100px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .library-inventory-card { grid-column: span 2; }
+
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .library-inventory-card { grid-column: auto; flex-wrap: wrap; }
+  .library-inventory-card__divider { display: none; }
+  .library-inventory-card__metric { flex-basis: calc(100% - 64px); }
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\DashboardPage.jsx ===
+
+import { Link } from 'react-router-dom';
+import StatCard from '@/components/dashboard/StatCard';
+import PageHeader from '@/components/layout/PageHeader';
+import OrdersTable from '@/components/orders/OrdersTable';
+import { buttonClass } from '@/components/ui/Button';
+import Icon from '@/components/ui/Icon';
+import { ROUTES } from '@/constants/routes';
+import { useAuth } from '@/context/AuthContext';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useRequest } from '@/hooks/useRequest';
+import { booksService, categoriesService, ordersService } from '@/services';
+import './DashboardPage.css';
+
+const QUICK_ACTIONS = [
+  { to: ROUTES.bookCreate, label: 'Add a book', icon: 'plus' },
+  { to: ROUTES.categories, label: 'Manage categories', icon: 'tag' },
+  { to: ROUTES.orders, label: 'View all orders', icon: 'package' },
+];
+
+async function getAllPages(listService) {
+  const first = await listService({ page: 1, perPage: 100 });
+  const pageSize = first.perPage || 100;
+  const remaining = await Promise.all(
+    Array.from({ length: Math.max(0, first.lastPage - 1) }, (_, index) =>
+      listService({ page: index + 2, perPage: pageSize }),
+    ),
+  );
+  return [...first.items, ...remaining.flatMap((page) => page.items)];
+}
+
+/** Dashboard metrics are calculated from the complete paginated collections. */
+async function loadOverview() {
+  const [books, categories, orders] = await Promise.all([
+    getAllPages(booksService.list),
+    categoriesService.list(),
+    getAllPages(ordersService.list),
+  ]);
+
+  const borrowers = new Set(orders.map((order) => String(order.userName || '').trim()).filter(Boolean));
+  const pendingTotal = orders.filter((order) => order.orderStatus === 'preparation').length;
+
+  return {
+    booksTotal: books.length,
+    copiesTotal: books.reduce((total, book) => total + Math.max(0, Number(book.quantity) || 0), 0),
+    outOfStockBooksTotal: books.filter((book) => Number(book.quantity) <= 0).length,
+    categoriesTotal: categories.length,
+    ordersTotal: orders.length,
+    pendingTotal,
+    borrowersTotal: borrowers.size,
+    recentOrders: orders.slice(0, 5),
+  };
+}
+
+export default function DashboardPage() {
+  useDocumentTitle('Dashboard');
+  const { user } = useAuth();
+  const overview = useRequest(loadOverview, []);
+  const data = overview.data;
+  const loading = overview.loading && !data;
+
+  return (
+    <div className="page">
+      <PageHeader title="Dashboard" subtitle={`Welcome back, ${user?.name ?? 'admin'} ðŸ‘‹`} />
+
+      <div className="stats-grid">
+        <Link to={ROUTES.books} className="library-inventory-card card">
+          <span className="library-inventory-card__icon"><Icon name="book" size={23} /></span>
+          <span className="library-inventory-card__metric">
+            <span className="library-inventory-card__label">Book titles</span>
+            {loading ? <span className="skeleton library-inventory-card__skeleton" /> : <strong>{data?.booksTotal?.toLocaleString()}</strong>}
+          </span>
+          <span className="library-inventory-card__divider" aria-hidden="true" />
+          <span className="library-inventory-card__icon"><Icon name="package" size={23} /></span>
+          <span className="library-inventory-card__metric">
+            <span className="library-inventory-card__label">Total copies in stock</span>
+            {loading ? <span className="skeleton library-inventory-card__skeleton" /> : <strong>{data?.copiesTotal?.toLocaleString()}</strong>}
+            <span className="library-inventory-card__hint">Available library quantity</span>
+          </span>
+        </Link>
+        <Link to={`${ROUTES.books}?searchBy=quantity&search=0`} className="stock-alert-card card">
+          <span className="stock-alert-card__top">
+            <span className="stock-alert-card__icon"><Icon name="alert" size={22} /></span>
+            <span className="stock-alert-card__eyebrow">Inventory alert</span>
+          </span>
+          {loading ? <span className="skeleton stock-alert-card__skeleton" /> : <strong className="stock-alert-card__value">{data?.outOfStockBooksTotal?.toLocaleString()}</strong>}
+          <span className="stock-alert-card__label">Books out of stock</span>
+          <span className="stock-alert-card__hint">View unavailable books <Icon name="chevronRight" size={14} /></span>
+        </Link>
+        <StatCard icon="users" label="Active borrowers" value={data?.borrowersTotal} loading={loading} to={ROUTES.borrowers} hint="View borrowers by order count" />
+        <StatCard icon="tag" label="Categories" value={data?.categoriesTotal} loading={loading} to={ROUTES.categories} />
+        <StatCard icon="package" label="Total orders" value={data?.ordersTotal} loading={loading} to={ROUTES.orders} />
+        <StatCard
+          icon="clock"
+          label="Awaiting preparation"
+          value={data?.pendingTotal}
+          loading={loading}
+          to={`${ROUTES.orders}?orderStatus=preparation`}
+        />
+      </div>
+
+      <div className="dashboard-grid">
+        <section className="card">
+          <div className="dashboard-section__header">
+            <h2 className="card__title">Recent orders</h2>
+            <Link to={ROUTES.orders} className={buttonClass({ variant: 'ghost', size: 'sm' })}>
+              <span>View all</span>
+            </Link>
+          </div>
+          <OrdersTable
+            compact
+            orders={data?.recentOrders}
+            loading={overview.loading}
+            error={overview.error}
+            onRetry={overview.reload}
+            emptyTitle="No orders yet"
+            emptyDescription="New orders from the mobile app will appear here."
+          />
+        </section>
+
+        <section className="card card--padded">
+          <h2 className="card__title">Quick actions</h2>
+          <p className="card__subtitle">Jump straight to common tasks.</p>
+          <div className="quick-actions">
+            {QUICK_ACTIONS.map((action) => (
+              <Link key={action.to} to={action.to} className="quick-actions__item">
+                <span className="quick-actions__icon">
+                  <Icon name={action.icon} size={18} />
+                </span>
+                <span>{action.label}</span>
+                <Icon name="chevronRight" size={16} className="quick-actions__arrow" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\LoginPage.css ===
+
+/* Login composition: the cover gradually dissolves into the white sign-in area. */
+.login {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+/* Extend the new cover beneath the right panel so the fade is a true image-to-white blend. */
+.login::before {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  content: '';
+  background: #d7d0c4 url('/images/login-cover.webp') left center / cover no-repeat;
+  pointer-events: none;
+}
+
+/* The image remains strong behind the left caption, then fades through the form and to white. */
+.login::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: '';
+  background: linear-gradient(
+    90deg,
+    rgba(248, 250, 252, 0) 0%,
+    rgba(248, 250, 252, 0) 34%,
+    rgba(248, 250, 252, .05) 40%,
+    rgba(248, 250, 252, .20) 45%,
+    rgba(248, 250, 252, .48) 50%,
+    rgba(248, 250, 252, .72) 55%,
+    rgba(248, 250, 252, .90) 60%,
+    rgba(248, 250, 252, .97) 72%,
+    rgba(248, 250, 252, .985) 92%,
+    rgba(248, 250, 252, .99) 100%
+  );
+  pointer-events: none;
+}
+
+.login__cover {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  min-height: 100vh;
+  overflow: hidden;
+  background: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.login__cover-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: clamp(24px, 3.2vw, 48px);
+  pointer-events: none;
+}
+
+.login__cover-text {
+  max-width: 440px;
+  margin: 0;
+  color: #fff;
+  font-size: clamp(19px, 1.8vw, 25px);
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -.025em;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .24);
+  user-select: text;
+  -webkit-user-select: text;
+  pointer-events: auto;
+}
+
+.login__panel {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 100vh;
+  padding: 48px clamp(32px, 7vw, 96px);
+  background: transparent;
+}
+
+.login__form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 404px;
+  margin: 0 auto;
+  transform: translateX(clamp(10px, 1.5vw, 26px));
+}
+
+.login__form > .logo {
+  align-self: flex-start;
+  margin-bottom: 12px;
+}
+
+.login__form > .logo .logo__mark {
+  width: 40px;
+  height: 40px;
+}
+
+.login__form > .logo .logo__name {
+  font-size: 25px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.login__intro {
+  margin-bottom: 4px;
+}
+
+.login__title {
+  color: #111827;
+  font-size: clamp(27px, 2.7vw, 34px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+}
+
+.login__subtitle {
+  margin-top: 8px;
+  color: #667085;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.login__form .field {
+  gap: 7px;
+}
+
+.login__form .field__label {
+  color: #101828;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.login__form .control {
+  min-height: 46px;
+  border-color: #d0d5dd;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
+}
+
+.login__form .control:focus-within {
+  border-color: #8aa9df;
+  box-shadow: 0 0 0 3px rgba(26, 107, 255, .12);
+}
+
+.login__form .control__input {
+  height: 44px;
+  font-size: 15px;
+}
+
+.login__form .control--error,
+.login__form .control--error:hover {
+  border-color: #d92d20;
+  background: #fff;
+}
+
+.login__form .control--error:focus-within {
+  box-shadow: 0 0 0 3px rgba(217, 45, 32, .12);
+}
+
+.login__form .field__error {
+  margin-top: 1px;
+  font-size: 12px;
+}
+
+.login__form > button {
+  min-height: 46px;
+  margin-top: 4px;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.login__form-error {
+  color: var(--color-danger);
+  font-size: 13px;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .login {
+    grid-template-columns: minmax(0, .9fr) minmax(390px, 1.1fr);
+  }
+
+  .login__panel {
+    padding-inline: 32px;
+  }
+
+  .login__form {
+    transform: translateX(10px);
+  }
+
+}
+
+@media (max-width: 700px) {
+  .login {
+    display: block;
+    min-height: 100vh;
+    overflow: auto;
+  }
+
+  .login::before,
+  .login::after {
+    display: none;
+  }
+
+  .login__cover {
+    display: none;
+  }
+
+  .login__panel {
+    min-height: 100vh;
+    padding: 36px 24px;
+    background: #f8fafc;
+  }
+
+  .login__form {
+    max-width: 420px;
+    transform: none;
+  }
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\LoginPage.jsx ===
+
+import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import Button from '@/components/ui/Button';
+import Field from '@/components/ui/Field';
+import Logo from '@/components/ui/Logo';
+import PasswordInput from '@/components/ui/PasswordInput';
+import Icon from '@/components/ui/Icon';
+import TextInput from '@/components/ui/TextInput';
+import { ROUTES } from '@/constants/routes';
+import { useAuth } from '@/context/AuthContext';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { validateLogin } from '@/utils/validators';
+import './LoginPage.css';
+
+export default function LoginPage() {
+  useDocumentTitle('Sign in');
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const [values, setValues] = useState({ email: '', password: '' });
+  const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [touched, setTouched] = useState({ email: false, password: false });
+  const [credentialsError, setCredentialsError] = useState(false);
+
+  const emailFormatError = touched.email && values.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim()) ? 'Invalid email' : undefined;
+  const passwordLengthError = touched.password && values.password.length > 0 && values.password.length <= 7 ? 'Password must be more than 7 characters' : undefined;
+
+  // The submit action remains available for non-empty fields so validation can explain what is wrong.
+  const canSubmit = values.email.trim() !== '' && values.password !== '' && !submitting;
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setValues((current) => ({ ...current, [name]: value }));
+    setTouched((current) => ({ ...current, [name]: true }));
+    setErrors((current) => ({ ...current, [name]: undefined }));
+    setCredentialsError(false);
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    const validation = validateLogin(values);
+    if (Object.keys(validation).length > 0) {
+      setErrors(validation);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await login({ email: values.email.trim(), password: values.password });
+      navigate(location.state?.from?.pathname ?? ROUTES.dashboard, { replace: true });
+    } catch (error) {
+      const hasFieldErrors = error.fieldErrors && Object.keys(error.fieldErrors).length > 0;
+      // Wrong credentials without field details are shown under the password field (like the Figma error screen)
+      if (error.status === 401 || error.status === 422) {
+        setErrors({});
+        setCredentialsError(true);
+      } else if (hasFieldErrors) {
+        setErrors(error.fieldErrors);
+      } else {
+        setErrors({ form: error.message });
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="login">
+      <aside
+        className="login__cover"
+        aria-label="Readora library"
+        onContextMenu={(event) => { if (event.target === event.currentTarget) event.preventDefault(); }}
+        onDragStart={(event) => event.preventDefault()}
+      >
+        <div className="login__cover-overlay">
+          <p className="login__cover-text">Manage your library books and orders easily and quickly.</p>
+        </div>
+      </aside>
+
+      <main className="login__panel">
+        <form className="login__form" onSubmit={handleSubmit} noValidate>
+          <Logo size={36} />
+
+          <div className="login__intro">
+            <h1 className="login__title">Welcome back!</h1>
+            <p className="login__subtitle">Sign in to your admin account to manage the library.</p>
+          </div>
+
+          <Field label="Email" htmlFor="login-email" error={errors.email || emailFormatError}>
+            <TextInput
+              id="login-email"
+              name="email"
+              type="email"
+              autoComplete="username"
+              leftIcon="mail"
+              placeholder="youremail@mail.com"
+              value={values.email}
+              onChange={handleChange}
+              error={Boolean(errors.email || emailFormatError || credentialsError)}
+              autoFocus
+            />
+          </Field>
+
+          <Field
+            label="Password"
+            htmlFor="login-password"
+            error={errors.password || passwordLengthError || (credentialsError ? 'Invalid email or password' : undefined)}
+          >
+            <PasswordInput
+              id="login-password"
+              name="password"
+              autoComplete="current-password"
+              placeholder="Input your password"
+              value={values.password}
+              onChange={handleChange}
+              error={Boolean(errors.password || passwordLengthError || credentialsError)}
+            />
+          </Field>
+
+          <Button type="submit" fullWidth loading={submitting} disabled={!canSubmit}>
+            Sign in
+          </Button>
+
+          {errors.form && <p className="login__form-error" role="alert">{errors.form}</p>}
+        </form>
+      </main>
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\NotFoundPage.jsx ===
+
+import { Link } from 'react-router-dom';
+import { buttonClass } from '@/components/ui/Button';
+import EmptyState from '@/components/ui/EmptyState';
+import { ROUTES } from '@/constants/routes';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+
+export default function NotFoundPage() {
+  useDocumentTitle('Page not found');
+
+  return (
+    <div className="card">
+      <EmptyState
+        icon="alert"
+        title="Page not found"
+        description="The page you are looking for does not exist or was moved."
+        action={
+          <Link to={ROUTES.dashboard} className={buttonClass({ size: 'sm' })}>
+            <span>Back to dashboard</span>
+          </Link>
+        }
+      />
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\ProfilePage.css ===
+
+.profile {
+  max-width: 820px;
+}
+
+.profile__identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.profile__name {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\ProfilePage.jsx ===
+
+import { useState } from 'react';
+import PageHeader from '@/components/layout/PageHeader';
+import Avatar from '@/components/ui/Avatar';
+import Button from '@/components/ui/Button';
+import Field from '@/components/ui/Field';
+import PasswordInput from '@/components/ui/PasswordInput';
+import TextInput from '@/components/ui/TextInput';
+import { ROUTES } from '@/constants/routes';
+import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { authService } from '@/services';
+import { pickServerErrors, validatePassword, validateProfile } from '@/utils/validators';
+import './ProfilePage.css';
+
+const PASSWORD_KEYS = ['currentPassword', 'password', 'passwordConfirmation'];
+const EMPTY_PASSWORD = { currentPassword: '', password: '', passwordConfirmation: '' };
+
+/** Name + email form */
+function ProfileForm() {
+  const { user, setUser } = useAuth();
+  const toast = useToast();
+  const [values, setValues] = useState({ name: user?.name ?? '', email: user?.email ?? '' });
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+
+  const hasChanges = values.name.trim() !== user?.name || values.email.trim() !== user?.email;
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setValues((current) => ({ ...current, [name]: value }));
+    setErrors((current) => ({ ...current, [name]: undefined }));
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    const validation = validateProfile(values);
+    if (Object.keys(validation).length > 0) {
+      setErrors(validation);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const updated = await authService.updateProfile(values);
+      setUser(updated);
+      toast.success('Account updated');
+    } catch (error) {
+      const serverErrors = pickServerErrors(error.fieldErrors, ['name', 'email']);
+      if (Object.keys(serverErrors).length > 0) setErrors(serverErrors);
+      else toast.error(error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="card card--padded">
+      <div className="card__header">
+        <div>
+          <h2 className="card__title">Account information</h2>
+          <p className="card__subtitle">Your name and the email you use to sign in.</p>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="profile__identity">
+          <Avatar name={values.name || user?.name} size={64} />
+          <div>
+            <p className="profile__name">{user?.name}</p>
+            <p className="text-muted">Administrator</p>
+          </div>
+        </div>
+
+        <div className="form-grid">
+          <Field label="Name" htmlFor="profile-name" required error={errors.name}>
+            <TextInput
+              id="profile-name"
+              name="name"
+              leftIcon="user"
+              value={values.name}
+              onChange={handleChange}
+              error={errors.name}
+            />
+          </Field>
+          <Field label="Email" htmlFor="profile-email" required error={errors.email}>
+            <TextInput
+              id="profile-email"
+              name="email"
+              type="email"
+              leftIcon="mail"
+              value={values.email}
+              onChange={handleChange}
+              error={errors.email}
+            />
+          </Field>
+        </div>
+
+        <div className="form-actions">
+          <Button type="submit" loading={saving} disabled={!hasChanges}>
+            Save changes
+          </Button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+/** Change password form */
+function PasswordForm() {
+  const toast = useToast();
+  const [values, setValues] = useState(EMPTY_PASSWORD);
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setValues((current) => ({ ...current, [name]: value }));
+    setErrors((current) => ({ ...current, [name]: undefined }));
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    const validation = validatePassword(values);
+    if (Object.keys(validation).length > 0) {
+      setErrors(validation);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await authService.updatePassword(values);
+      toast.success('Password changed');
+      setValues(EMPTY_PASSWORD);
+    } catch (error) {
+      const serverErrors = pickServerErrors(error.fieldErrors, PASSWORD_KEYS);
+      if (Object.keys(serverErrors).length > 0) setErrors(serverErrors);
+      else toast.error(error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="card card--padded">
+      <div className="card__header">
+        <div>
+          <h2 className="card__title">Change password</h2>
+          <p className="card__subtitle">Use at least 8 characters.</p>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="form-grid">
+          <Field label="Current password" htmlFor="current-password" required error={errors.currentPassword} className="form-grid__full">
+            <PasswordInput
+              id="current-password"
+              name="currentPassword"
+              autoComplete="current-password"
+              value={values.currentPassword}
+              onChange={handleChange}
+              error={errors.currentPassword}
+            />
+          </Field>
+          <Field label="New password" htmlFor="new-password" required error={errors.password}>
+            <PasswordInput
+              id="new-password"
+              name="password"
+              autoComplete="new-password"
+              value={values.password}
+              onChange={handleChange}
+              error={errors.password}
+            />
+          </Field>
+          <Field label="Confirm new password" htmlFor="confirm-password" required error={errors.passwordConfirmation}>
+            <PasswordInput
+              id="confirm-password"
+              name="passwordConfirmation"
+              autoComplete="new-password"
+              value={values.passwordConfirmation}
+              onChange={handleChange}
+              error={errors.passwordConfirmation}
+            />
+          </Field>
+        </div>
+
+        <div className="form-actions">
+          <Button type="submit" loading={saving}>
+            Update password
+          </Button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+export default function ProfilePage() {
+  useDocumentTitle('Edit account');
+
+  return (
+    <div className="page profile">
+      <PageHeader
+        title="Edit account"
+        breadcrumbs={[{ label: 'Dashboard', to: ROUTES.dashboard }, { label: 'Account' }]}
+      />
+      <ProfileForm />
+      <PasswordForm />
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\books\BookCreatePage.jsx ===
+
+import { useNavigate } from 'react-router-dom';
+import BookForm from '@/components/books/BookForm';
+import PageHeader from '@/components/layout/PageHeader';
+import { ROUTES } from '@/constants/routes';
+import { useToast } from '@/context/ToastContext';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { booksService } from '@/services';
+
+export default function BookCreatePage() {
+  useDocumentTitle('Create book');
+  const navigate = useNavigate();
+  const toast = useToast();
+
+  const handleSubmit = async (values, { another }) => {
+    await booksService.create(values);
+    toast.success('Book created successfully');
+    if (!another) navigate(ROUTES.books);
+  };
+
+  return (
+    <div className="page">
+      <PageHeader
+        title="Create Book"
+        breadcrumbs={[{ label: 'Books', to: ROUTES.books }, { label: 'Create' }]}
+      />
+
+      <section className="card card--padded">
+        <BookForm submitLabel="Create" allowCreateAnother onSubmit={handleSubmit} />
+      </section>
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\books\BookEditPage.jsx ===
+
+import { useNavigate, useParams } from 'react-router-dom';
+import BookForm, { bookToFormValues } from '@/components/books/BookForm';
+import PageHeader from '@/components/layout/PageHeader';
+import ErrorState from '@/components/ui/ErrorState';
+import Spinner from '@/components/ui/Spinner';
+import { ROUTES } from '@/constants/routes';
+import { useToast } from '@/context/ToastContext';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useRequest } from '@/hooks/useRequest';
+import { booksService } from '@/services';
+
+export default function BookEditPage() {
+  useDocumentTitle('Edit book');
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+
+  const book = useRequest(() => booksService.get(id), [id]);
+
+  const handleSubmit = async (values) => {
+    await booksService.update(id, values);
+    toast.success('Book updated successfully');
+    navigate(ROUTES.books);
+  };
+
+  let content;
+  if (book.loading && !book.data) {
+    content = (
+      <div className="state-message" style={{ color: 'var(--color-primary)' }}>
+        <Spinner size={28} />
+      </div>
+    );
+  } else if (book.error) {
+    content = <ErrorState message={book.error.message} onRetry={book.reload} />;
+  } else {
+    content = (
+      <BookForm
+        initialValues={bookToFormValues(book.data)}
+        existingImageUrl={book.data.imageUrl}
+        submitLabel="Save changes"
+        onSubmit={handleSubmit}
+      />
+    );
+  }
+
+  return (
+    <div className="page">
+      <PageHeader
+        title="Edit Book"
+        subtitle={book.data ? book.data.name : undefined}
+        breadcrumbs={[{ label: 'Books', to: ROUTES.books }, { label: 'Edit' }]}
+      />
+      <section className="card card--padded">{content}</section>
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\books\BooksListPage.css ===
+
+
+.books-stock-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 20px 14px;
+  padding: 11px 14px;
+  border: 1px solid #f0d7a8;
+  border-radius: 12px;
+  background: #fff9ed;
+  color: #98651d;
+  font-size: 13px;
+}
+
+@media (max-width: 520px) {
+  .books-stock-filter { align-items: flex-start; flex-direction: column; }
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\books\BooksListPage.jsx ===
+
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import BooksTable from '@/components/books/BooksTable';
+import BookCover from '@/components/books/BookCover';
+import Modal from '@/components/ui/Modal';
+import PageHeader from '@/components/layout/PageHeader';
+import Button, { buttonClass } from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import Icon from '@/components/ui/Icon';
+import Pagination from '@/components/ui/Pagination';
+import SearchInput from '@/components/ui/SearchInput';
+import Select from '@/components/ui/Select';
+import { BOOK_SEARCH_FIELDS, NUMERIC_SEARCH_FIELDS } from '@/constants/books';
+import { DEFAULT_PAGE_SIZE } from '@/constants/app';
+import { ROUTES } from '@/constants/routes';
+import { useToast } from '@/context/ToastContext';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useListParams } from '@/hooks/useListParams';
+import { useRequest } from '@/hooks/useRequest';
+import { booksService, categoriesService } from '@/services';
+import { decimalOnly, digitsOnly } from '@/utils/inputFilters';
+import { formatCurrency, formatDecimal } from '@/utils/format';
+import './BooksListPage.css';
+
+// Must be a constant outside the component (see useListParams)
+const LIST_DEFAULTS = { page: 1, perPage: DEFAULT_PAGE_SIZE, search: '', searchBy: 'all', categoryId: '', stockStatus: '' };
+
+async function loadBooks(params) {
+  if (params.stockStatus !== 'out-of-stock') return booksService.list(params);
+
+  // The stock alert must work even when the API does not expose a stock-status filter.
+  const first = await booksService.list({ ...params, page: 1, perPage: 100 });
+  const pageSize = first.perPage || 100;
+  const remaining = await Promise.all(
+    Array.from({ length: Math.max(0, first.lastPage - 1) }, (_, index) =>
+      booksService.list({ ...params, page: index + 2, perPage: pageSize }),
+    ),
+  );
+  const allBooks = [...first.items, ...remaining.flatMap((page) => page.items)];
+  const unavailable = allBooks.filter((book) => Number(book.quantity) <= 0);
+  const start = (params.page - 1) * params.perPage;
+  return {
+    items: unavailable.slice(start, start + params.perPage),
+    total: unavailable.length,
+    page: params.page,
+    perPage: params.perPage,
+    lastPage: Math.max(1, Math.ceil(unavailable.length / params.perPage)),
+  };
+}
+
+const SEARCH_PLACEHOLDERS = {
+  all: 'Search by name, author, category, quantity or ID...',
+  name: 'Search by book name...',
+  author: 'Search by author...',
+  quantity: 'Exact quantity, e.g. 5',
+  price: 'Price, e.g. 12.5',
+  id: 'Exact book ID, e.g. 3',
+};
+
+export default function BooksListPage() {
+  useDocumentTitle('Books');
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [params, setParams] = useListParams(LIST_DEFAULTS);
+
+  const books = useRequest(
+    () => loadBooks(params),
+    [params.page, params.perPage, params.search, params.searchBy, params.categoryId, params.stockStatus],
+  );
+  const categories = useRequest(() => categoriesService.list(), []);
+
+  const [bookToDelete, setBookToDelete] = useState(null);
+  const [selectedBook, setSelectedBook] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const result = books.data;
+  const isFiltered = Boolean(params.search || params.categoryId || params.stockStatus);
+
+  const sanitizeSearch = (value) => {
+    if (params.searchBy === 'price') return decimalOnly(value, 2);
+    if (NUMERIC_SEARCH_FIELDS.includes(params.searchBy)) return digitsOnly(value);
+    return value;
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await booksService.remove(bookToDelete.id);
+      toast.success(`"${bookToDelete.name}" was deleted`);
+      setBookToDelete(null);
+
+      // Deleted the last row of a page > 1 -> go to the previous page
+      const wasLastOnPage = result.items.length === 1 && params.page > 1;
+      if (wasLastOnPage) setParams({ page: params.page - 1 });
+      else books.reload();
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const categoryOptions = (categories.data || []).map((category) => ({
+    value: String(category.id),
+    label: category.name,
+  }));
+
+  return (
+    <div className="page">
+      <PageHeader
+        title="Books"
+        subtitle="Manage the books available in the library."
+        breadcrumbs={[{ label: 'Books', to: ROUTES.books }, { label: 'List' }]}
+        actions={
+          <Link to={ROUTES.bookCreate} className={buttonClass()}>
+            <Icon name="plus" size={18} />
+            <span>New book</span>
+          </Link>
+        }
+      />
+
+      <section className="card">
+        <div className="toolbar">
+          <div className="toolbar__select">
+            <Select
+              aria-label="Search by"
+              value={params.searchBy}
+              options={BOOK_SEARCH_FIELDS}
+              onChange={(event) => setParams({ searchBy: event.target.value, search: '', page: 1 })}
+            />
+          </div>
+          <div className="toolbar__grow">
+            <SearchInput
+              key={params.searchBy}
+              value={params.search}
+              placeholder={SEARCH_PLACEHOLDERS[params.searchBy]}
+              sanitize={sanitizeSearch}
+              onChange={(search) => setParams({ search, page: 1 })}
+              aria-label="Search books"
+            />
+          </div>
+          <div className="toolbar__select">
+            <Select
+              aria-label="Filter by category"
+              value={params.categoryId}
+              placeholder="All categories"
+              options={categoryOptions}
+              onChange={(event) => setParams({ categoryId: event.target.value, page: 1 })}
+            />
+          </div>
+          {isFiltered && (
+            <Button variant="ghost" size="sm" onClick={() => setParams({ search: '', categoryId: '', searchBy: 'all', stockStatus: '', page: 1 })}>
+              Clear filters
+            </Button>
+          )}
+        </div>
+
+        {params.stockStatus === 'out-of-stock' && (
+          <div className="books-stock-filter" role="status">
+            <span>Showing books with zero available copies.</span>
+            <Button variant="ghost" size="sm" onClick={() => setParams({ stockStatus: '', page: 1 })}>Show all books</Button>
+          </div>
+        )}
+
+        <BooksTable
+          books={result?.items}
+          loading={books.loading}
+          error={books.error}
+          onRetry={books.reload}
+          onSelect={setSelectedBook}
+          isFiltered={isFiltered}
+          emptyAction={
+            !isFiltered && (
+              <Link to={ROUTES.bookCreate} className={buttonClass({ size: 'sm' })}>
+                <span>Add a book</span>
+              </Link>
+            )
+          }
+        />
+
+        {result && (
+          <Pagination
+            page={result.page}
+            lastPage={result.lastPage}
+            total={result.total}
+            perPage={result.perPage}
+            onPageChange={(page) => setParams({ page })}
+            onPerPageChange={(perPage) => setParams({ perPage, page: 1 })}
+          />
+        )}
+      </section>
+
+      <Modal
+        open={Boolean(selectedBook)}
+        title="Book details"
+        onClose={() => setSelectedBook(null)}
+        size="lg"
+        footer={selectedBook && (
+          <>
+            <Button variant="danger-ghost" leftIcon={<Icon name="trash" size={16} />} onClick={() => { setBookToDelete(selectedBook); setSelectedBook(null); }}>Delete book</Button>
+            <Button leftIcon={<Icon name="edit" size={16} />} onClick={() => navigate(ROUTES.bookEdit(selectedBook.id))}>Edit book</Button>
+          </>
+        )}
+      >
+        {selectedBook && (
+          <div className="book-detail">
+            <BookCover src={selectedBook.imageUrl} alt={`${selectedBook.name} cover`} width={150} />
+            <div>
+              <h3>{selectedBook.name}</h3>
+              <p>by {selectedBook.author}</p>
+              <div className="book-detail__facts">
+                <div className="book-detail__fact"><span>Category</span><strong>{selectedBook.categoryName || 'Uncategorized'}</strong></div>
+                <div className="book-detail__fact"><span>Price</span><strong>{formatCurrency(selectedBook.price)}</strong></div>
+                <div className="book-detail__fact"><span>Quantity</span><strong>{selectedBook.quantity}</strong></div>
+                <div className="book-detail__fact"><span>Evaluation</span><strong>{formatDecimal(selectedBook.evaluation)}</strong></div>
+                <div className="book-detail__fact"><span>Book ID</span><strong>#{selectedBook.id}</strong></div>
+              </div>
+            </div>
+            <p className="book-detail__description">{selectedBook.description || 'No description available.'}</p>
+          </div>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(bookToDelete)}
+        title="Delete this book?"
+        message={
+          bookToDelete
+            ? `"${bookToDelete.name}" will be permanently removed from the library. This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete book"
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setBookToDelete(null)}
+      />
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\categories\CategoriesPage.css ===
+
+.categories-card{overflow:hidden;border:1px solid #e8edf5;box-shadow:0 8px 26px rgba(16,24,40,.035)}
+.categories-card .table th{padding:16px 20px;background:#f8faff;color:#667085;font-size:11px;text-transform:uppercase;letter-spacing:.055em}
+.categories-card .table td{padding:18px 20px}
+.categories-card .table tbody tr{transition:background .16s ease}
+.categories-card .table tbody tr:hover td{background:#f8faff}
+.categories-card .table__strong{display:inline-flex;align-items:center;gap:10px;font-size:14px}
+.categories-card .table__strong::before{content:"";width:8px;height:8px;border-radius:50%;background:#7aa7ff;box-shadow:0 0 0 4px #edf3ff}
+.categories-card .row-actions{gap:8px}
+@media(max-width:600px){.categories-card .table td,.categories-card .table th{padding:13px 12px}}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\categories\CategoriesPage.jsx ===
+
+import { useState } from 'react';
+import CategoryFormModal from '@/components/categories/CategoryFormModal';
+import PageHeader from '@/components/layout/PageHeader';
+import Button from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import DataTable from '@/components/ui/DataTable';
+import Icon from '@/components/ui/Icon';
+import { useToast } from '@/context/ToastContext';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useRequest } from '@/hooks/useRequest';
+import { categoriesService } from '@/services';
+import './CategoriesPage.css';
+
+export default function CategoriesPage() {
+  useDocumentTitle('Categories');
+  const toast = useToast();
+  const categories = useRequest(() => categoriesService.list(), []);
+
+  // formTarget: undefined = closed | null = creating | object = editing
+  const [formTarget, setFormTarget] = useState(undefined);
+  const [categoryToDelete, setCategoryToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleSave = async (values) => {
+    if (formTarget) {
+      await categoriesService.update(formTarget.id, values);
+      toast.success('Category updated');
+    } else {
+      await categoriesService.create(values);
+      toast.success('Category created');
+    }
+    setFormTarget(undefined);
+    categories.reload();
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await categoriesService.remove(categoryToDelete.id);
+      toast.success(`"${categoryToDelete.name}" was deleted`);
+      setCategoryToDelete(null);
+      categories.reload();
+    } catch (error) {
+      // e.g. the backend refuses to delete a category that still has books
+      toast.error(error.message);
+      setCategoryToDelete(null);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const columns = [
+    { key: 'id', header: 'ID', width: 90, render: (category) => `#${category.id}` },
+    { key: 'name', header: 'Name', render: (category) => <span className="table__strong">{category.name}</span> },
+    {
+      key: 'booksCount',
+      header: 'Books',
+      render: (category) => (category.booksCount === null ? 'â€”' : category.booksCount),
+    },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      className: 'table__cell--sticky',
+      render: (category) => (
+        <span className="row-actions">
+          <Button
+            variant="ghost"
+            size="sm"
+            leftIcon={<Icon name="edit" size={16} />}
+            onClick={() => setFormTarget(category)}
+            aria-label={`Edit ${category.name}`}
+          >
+            Edit
+          </Button>
+          <Button
+            variant="danger-ghost"
+            size="sm"
+            leftIcon={<Icon name="trash" size={16} />}
+            onClick={() => setCategoryToDelete(category)}
+            aria-label={`Delete ${category.name}`}
+          >
+            Delete
+          </Button>
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <div className="page">
+      <PageHeader
+        title="Categories"
+        subtitle="Organize the books into categories."
+        breadcrumbs={[{ label: 'Categories' }]}
+        actions={
+          <Button leftIcon={<Icon name="plus" size={18} />} onClick={() => setFormTarget(null)}>
+            New category
+          </Button>
+        }
+      />
+
+      <section className="card categories-card">
+        <DataTable
+          columns={columns}
+          rows={categories.data}
+          loading={categories.loading}
+          error={categories.error}
+          onRetry={categories.reload}
+          emptyTitle="No categories yet"
+          emptyDescription="Create a category, then assign books to it."
+          emptyAction={
+            <Button size="sm" onClick={() => setFormTarget(null)}>
+              Add a category
+            </Button>
+          }
+        />
+      </section>
+
+      <CategoryFormModal
+        open={formTarget !== undefined}
+        category={formTarget || null}
+        onClose={() => setFormTarget(undefined)}
+        onSubmit={handleSave}
+      />
+
+      <ConfirmDialog
+        open={Boolean(categoryToDelete)}
+        title="Delete this category?"
+        message={
+          categoryToDelete
+            ? `"${categoryToDelete.name}" will be permanently removed. A category that still contains books may not be deletable.`
+            : ''
+        }
+        confirmLabel="Delete category"
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setCategoryToDelete(null)}
+      />
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\orders\OrderEditPage.css ===
+
+.order-current {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.order-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 16px 18px;
+  background: var(--color-bg);
+  border-radius: var(--radius-md);
+}
+
+.order-summary__item dt {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.order-summary__item dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.order-divider {
+  height: 1px;
+  margin: 24px 0;
+  border: 0;
+  background: var(--color-border);
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\orders\OrderEditPage.jsx ===
+
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import PageHeader from '@/components/layout/PageHeader';
+import { OrderStatusBadge, PaymentStatusBadge } from '@/components/orders/OrderBadges';
+import Button from '@/components/ui/Button';
+import ErrorState from '@/components/ui/ErrorState';
+import RadioCardGroup from '@/components/ui/RadioCardGroup';
+import Spinner from '@/components/ui/Spinner';
+import { getOrderStatusIndex, ORDER_STATUSES, PAYMENT_STATUSES } from '@/constants/orders';
+import { ROUTES } from '@/constants/routes';
+import { useToast } from '@/context/ToastContext';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useRequest } from '@/hooks/useRequest';
+import { ordersService } from '@/services';
+import { formatCurrency, humanize } from '@/utils/format';
+import { pickServerErrors } from '@/utils/validators';
+import './OrderEditPage.css';
+
+function OrderSummary({ order }) {
+  const items = [
+    ['Customer', order.userName],
+    ['Total amount', formatCurrency(order.totalAmount)],
+    ['Address', order.address],
+    ['Payment method', humanize(order.paymentMethod)],
+  ];
+
+  return (
+    <dl className="order-summary">
+      {items.map(([label, value]) => (
+        <div key={label} className="order-summary__item">
+          <dt>{label}</dt>
+          <dd>{value || 'â€”'}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function OrderEditForm({ order }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+
+  const [paymentStatus, setPaymentStatus] = useState(order.paymentStatus);
+  const [orderStatus, setOrderStatus] = useState(order.orderStatus);
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+
+  const currentStageIndex = getOrderStatusIndex(order.orderStatus);
+  const isFinalStage = currentStageIndex === ORDER_STATUSES.length - 1;
+  const hasChanges = paymentStatus !== order.paymentStatus || orderStatus !== order.orderStatus;
+
+  // RULE: the order status can only move forward. Earlier stages are disabled.
+  const orderStatusOptions = ORDER_STATUSES.map((status, index) => ({
+    value: status.value,
+    label: status.label,
+    description: status.description,
+    disabled: index < currentStageIndex,
+  }));
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      await ordersService.update(order.id, { paymentStatus, orderStatus });
+      toast.success(`Order #${order.id} updated`);
+      navigate(ROUTES.orders);
+    } catch (error) {
+      const serverErrors = pickServerErrors(error.fieldErrors, ['orderStatus', 'paymentStatus']);
+      if (Object.keys(serverErrors).length > 0) setErrors(serverErrors);
+      else toast.error(error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <div className="form-grid">
+        <RadioCardGroup
+          name="paymentStatus"
+          legend="Payment status"
+          required
+          value={paymentStatus}
+          options={PAYMENT_STATUSES}
+          error={errors.paymentStatus}
+          onChange={(value) => {
+            setPaymentStatus(value);
+            setErrors((current) => ({ ...current, paymentStatus: undefined }));
+          }}
+        />
+
+        <RadioCardGroup
+          name="orderStatus"
+          legend="Order status"
+          required
+          value={orderStatus}
+          options={orderStatusOptions}
+          error={errors.orderStatus}
+          hint={
+            isFinalStage
+              ? 'This order is already at its final stage, so its status can no longer be changed.'
+              : 'An order can only move forward. Previous stages cannot be selected.'
+          }
+          onChange={(value) => {
+            setOrderStatus(value);
+            setErrors((current) => ({ ...current, orderStatus: undefined }));
+          }}
+        />
+      </div>
+
+      <div className="form-actions">
+        <Button type="submit" loading={saving} disabled={!hasChanges}>
+          Save changes
+        </Button>
+        <Link to={ROUTES.orders} className="btn btn--secondary btn--md">
+          <span>Cancel</span>
+        </Link>
+      </div>
+    </form>
+  );
+}
+
+export default function OrderEditPage() {
+  useDocumentTitle('Edit order');
+  const { id } = useParams();
+  const order = useRequest(() => ordersService.get(id), [id]);
+
+  let content;
+  if (order.loading && !order.data) {
+    content = (
+      <div className="state-message" style={{ color: 'var(--color-primary)' }}>
+        <Spinner size={28} />
+      </div>
+    );
+  } else if (order.error) {
+    content = <ErrorState message={order.error.message} onRetry={order.reload} />;
+  } else {
+    content = (
+      <>
+        <div className="card__header">
+          <div>
+            <h2 className="card__title">Order #{order.data.id}</h2>
+            <p className="card__subtitle">Current state of this order</p>
+          </div>
+          <div className="order-current">
+            <OrderStatusBadge value={order.data.orderStatus} />
+            <PaymentStatusBadge value={order.data.paymentStatus} />
+          </div>
+        </div>
+        <OrderSummary order={order.data} />
+        <hr className="order-divider" />
+        <OrderEditForm order={order.data} />
+      </>
+    );
+  }
+
+  return (
+    <div className="page">
+      <PageHeader
+        title="Edit Order"
+        breadcrumbs={[{ label: 'Orders', to: ROUTES.orders }, { label: `Order #${id}` }, { label: 'Edit' }]}
+      />
+      <section className="card card--padded">{content}</section>
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\orders\OrdersListPage.css ===
+
+.orders-card{overflow:hidden;border:1px solid #e8edf5;box-shadow:0 8px 26px rgba(16,24,40,.035)}
+.orders-card .toolbar{padding:20px;border-bottom:1px solid #edf0f5;background:linear-gradient(180deg,#fff,#fbfcff)}
+.orders-card .table th{padding:16px 18px;background:#f8faff;color:#667085;font-size:11px;text-transform:uppercase;letter-spacing:.045em}
+.orders-card .table td{padding:17px 18px}
+.orders-card .table tbody tr{transition:background .16s ease}
+.orders-card .table tbody tr:hover td{background:#f7faff}
+.orders-card .table tbody tr td:first-child{color:var(--color-primary);font-weight:700}
+.orders-card .table__strong{font-weight:650}
+.orders-card .table__cell--sticky{background:#fff}
+.orders-card .table tbody tr:hover td.table__cell--sticky{background:#f7faff}
+@media(max-width:700px){.orders-card .toolbar{padding:14px}.orders-card .table td,.orders-card .table th{padding:13px 12px}}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\pages\orders\OrdersListPage.jsx ===
+
+import OrdersTable from '@/components/orders/OrdersTable';
+import PageHeader from '@/components/layout/PageHeader';
+import Button from '@/components/ui/Button';
+import Pagination from '@/components/ui/Pagination';
+import SearchInput from '@/components/ui/SearchInput';
+import Select from '@/components/ui/Select';
+import { DEFAULT_PAGE_SIZE } from '@/constants/app';
+import { ORDER_STATUSES, PAYMENT_STATUSES } from '@/constants/orders';
+import { ROUTES } from '@/constants/routes';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useListParams } from '@/hooks/useListParams';
+import { useRequest } from '@/hooks/useRequest';
+import { ordersService } from '@/services';
+import './OrdersListPage.css';
+
+const LIST_DEFAULTS = { page: 1, perPage: DEFAULT_PAGE_SIZE, search: '', orderStatus: '', paymentStatus: '' };
+
+export default function OrdersListPage() {
+  useDocumentTitle('Orders');
+  const [params, setParams] = useListParams(LIST_DEFAULTS);
+
+  const orders = useRequest(
+    () => ordersService.list(params),
+    [params.page, params.perPage, params.search, params.orderStatus, params.paymentStatus],
+  );
+
+  const result = orders.data;
+  const isFiltered = Boolean(params.search || params.orderStatus || params.paymentStatus);
+
+  return (
+    <div className="page">
+      <PageHeader
+        title="Orders"
+        subtitle="Follow the orders and update their payment and delivery status."
+        breadcrumbs={[{ label: 'Orders', to: ROUTES.orders }, { label: 'List' }]}
+      />
+
+      <section className="card orders-card">
+        <div className="toolbar">
+          <div className="toolbar__grow">
+            <SearchInput
+              value={params.search}
+              placeholder="Search by user name or order ID..."
+              onChange={(search) => setParams({ search, page: 1 })}
+              aria-label="Search orders"
+            />
+          </div>
+          <div className="toolbar__select">
+            <Select
+              aria-label="Filter by order status"
+              value={params.orderStatus}
+              placeholder="All order statuses"
+              options={ORDER_STATUSES}
+              onChange={(event) => setParams({ orderStatus: event.target.value, page: 1 })}
+            />
+          </div>
+          <div className="toolbar__select">
+            <Select
+              aria-label="Filter by payment status"
+              value={params.paymentStatus}
+              placeholder="All payments"
+              options={PAYMENT_STATUSES}
+              onChange={(event) => setParams({ paymentStatus: event.target.value, page: 1 })}
+            />
+          </div>
+          {isFiltered && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setParams({ search: '', orderStatus: '', paymentStatus: '', page: 1 })}
+            >
+              Clear filters
+            </Button>
+          )}
+        </div>
+
+        <OrdersTable
+          orders={result?.items}
+          loading={orders.loading}
+          error={orders.error}
+          onRetry={orders.reload}
+          emptyTitle={isFiltered ? 'No orders match your filters' : 'No orders yet'}
+          emptyDescription={isFiltered ? 'Try different filters.' : 'New orders from the mobile app will appear here.'}
+        />
+
+        {result && (
+          <Pagination
+            page={result.page}
+            lastPage={result.lastPage}
+            total={result.total}
+            perPage={result.perPage}
+            onPageChange={(page) => setParams({ page })}
+            onPerPageChange={(perPage) => setParams({ perPage, page: 1 })}
+          />
+        )}
+      </section>
+    </div>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\routes\AppRoutes.jsx ===
+
+import { Route, Routes } from 'react-router-dom';
+import AppLayout from '@/components/layout/AppLayout';
+import LoginPage from '@/pages/LoginPage';
+import DashboardPage from '@/pages/DashboardPage';
+import ProfilePage from '@/pages/ProfilePage';
+import NotFoundPage from '@/pages/NotFoundPage';
+import BooksListPage from '@/pages/books/BooksListPage';
+import BookCreatePage from '@/pages/books/BookCreatePage';
+import BookEditPage from '@/pages/books/BookEditPage';
+import CategoriesPage from '@/pages/categories/CategoriesPage';
+import OrdersListPage from '@/pages/orders/OrdersListPage';
+import OrderEditPage from '@/pages/orders/OrderEditPage';
+import BorrowersPage from '@/pages/BorrowersPage';
+import { GuestRoute, ProtectedRoute } from './guards';
+
+export default function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<GuestRoute />}>
+        <Route path="/login" element={<LoginPage />} />
+      </Route>
+
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppLayout />}>
+          <Route index element={<DashboardPage />} />
+
+          <Route path="books" element={<BooksListPage />} />
+          <Route path="books/create" element={<BookCreatePage />} />
+          <Route path="books/:id/edit" element={<BookEditPage />} />
+
+          <Route path="categories" element={<CategoriesPage />} />
+
+          <Route path="orders" element={<OrdersListPage />} />
+          <Route path="borrowers" element={<BorrowersPage />} />
+          <Route path="orders/:id/edit" element={<OrderEditPage />} />
+
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Route>
+    </Routes>
+  );
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\routes\guards.jsx ===
+
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import Spinner from '@/components/ui/Spinner';
+import { ROUTES } from '@/constants/routes';
+import { useAuth } from '@/context/AuthContext';
+
+function FullScreenLoader() {
+  return (
+    <div style={{ display: 'grid', placeItems: 'center', height: '100vh', color: 'var(--color-primary)' }}>
+      <Spinner size={32} />
+    </div>
+  );
+}
+
+/** Only logged-in admins can see the pages inside. Others are sent to /login. */
+export function ProtectedRoute() {
+  const { status } = useAuth();
+  const location = useLocation();
+
+  if (status === 'loading') return <FullScreenLoader />;
+  if (status === 'guest') return <Navigate to={ROUTES.login} replace state={{ from: location }} />;
+  return <Outlet />;
+}
+
+/** The login page is only for visitors; a logged-in admin is sent to the dashboard. */
+export function GuestRoute() {
+  const { status } = useAuth();
+
+  if (status === 'loading') return <FullScreenLoader />;
+  if (status === 'authenticated') return <Navigate to={ROUTES.dashboard} replace />;
+  return <Outlet />;
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\services\ApiError.js ===
+
+/**
+ * The single error type thrown by every service (real or mock).
+ *  - message:     human readable text, safe to show to the admin
+ *  - status:      HTTP status (0 = network problem)
+ *  - fieldErrors: { fieldName: 'message' } coming from backend validation (422)
+ */
+export default class ApiError extends Error {
+  constructor({ message = 'Something went wrong', status = 500, fieldErrors = {} } = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.fieldErrors = fieldErrors;
+  }
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\services\http.js ===
+
+import { env } from '@/config/env';
+import { tokenStorage } from '@/utils/storage';
+import ApiError from './ApiError';
+
+/**
+ * The ONLY place that talks to `fetch`.
+ * Authentication (Bearer token) and error parsing are handled here.
+ * If your backend uses cookies/sessions instead of tokens, change it here only.
+ */
+
+let unauthorizedHandler = null;
+
+/** AuthContext registers a callback here to be notified when the token expires (HTTP 401). */
+export const setUnauthorizedHandler = (handler) => {
+  unauthorizedHandler = handler;
+};
+
+function buildUrl(path, params) {
+  const url = `${env.apiUrl.replace(/\/$/, '')}${path}`;
+  if (!params) return url;
+
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') query.append(key, String(value));
+  });
+  const queryString = query.toString();
+  return queryString ? `${url}?${queryString}` : url;
+}
+
+async function parseBody(response) {
+  const text = await response.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+/** Laravel style: { errors: { field: ['msg1', 'msg2'] } }  ->  { field: 'msg1' } */
+function normalizeFieldErrors(errors) {
+  if (!errors || typeof errors !== 'object') return {};
+  return Object.fromEntries(
+    Object.entries(errors).map(([field, messages]) => [field, Array.isArray(messages) ? messages[0] : messages]),
+  );
+}
+
+async function request(method, path, { params, body, auth = true } = {}) {
+  const headers = { Accept: 'application/json' };
+  const token = tokenStorage.get();
+  if (auth && token) headers.Authorization = `Bearer ${token}`;
+
+  let payload;
+  if (body instanceof FormData) {
+    payload = body; // the browser sets the multipart Content-Type by itself
+  } else if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+
+  let response;
+  try {
+    response = await fetch(buildUrl(path, params), { method, headers, body: payload });
+  } catch {
+    throw new ApiError({ message: 'Cannot reach the server. Check your connection and try again.', status: 0 });
+  }
+
+  const data = await parseBody(response);
+
+  if (!response.ok) {
+    if (response.status === 401 && auth && token && unauthorizedHandler) unauthorizedHandler();
+    throw new ApiError({
+      message: (data && data.message) || `Request failed (${response.status})`,
+      status: response.status,
+      fieldErrors: normalizeFieldErrors(data && data.errors),
+    });
+  }
+
+  return data;
+}
+
+export const http = {
+  get: (path, options) => request('GET', path, options),
+  post: (path, options) => request('POST', path, options),
+  put: (path, options) => request('PUT', path, options),
+  patch: (path, options) => request('PATCH', path, options),
+  delete: (path, options) => request('DELETE', path, options),
+};
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\services\index.js ===
+
+import { env } from '@/config/env';
+import { authApi } from './api/auth.api';
+import { booksApi } from './api/books.api';
+import { categoriesApi } from './api/categories.api';
+import { ordersApi } from './api/orders.api';
+import { authMock } from './mock/auth.mock';
+import { booksMock } from './mock/books.mock';
+import { categoriesMock } from './mock/categories.mock';
+import { ordersMock } from './mock/orders.mock';
+
+/**
+ * The rest of the app imports ONLY from here.
+ * Real backend or fake data is decided by VITE_USE_MOCK in the .env file.
+ * Both implementations expose exactly the same functions and return the same shapes.
+ */
+export const authService = env.useMock ? authMock : authApi;
+export const booksService = env.useMock ? booksMock : booksApi;
+export const categoriesService = env.useMock ? categoriesMock : categoriesApi;
+export const ordersService = env.useMock ? ordersMock : ordersApi;
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\services\mappers.js ===
+
+import { env } from '@/config/env';
+
+/**
+ * Translation layer between the BACKEND shape (snake_case) and the shape used by the UI (camelCase).
+ * If your backend names a field differently, fix it here and nothing else needs to change.
+ */
+
+/** Turns "covers/a.jpg" into "/storage/covers/a.jpg". Absolute URLs and data URLs are untouched. */
+export function resolveMediaUrl(path) {
+  if (!path) return null;
+  if (/^(https?:|data:|blob:)/i.test(path)) return path;
+  return `${env.mediaUrl.replace(/\/$/, '')}/${String(path).replace(/^\//, '')}`;
+}
+
+/**
+ * Accepts the usual Laravel shapes:
+ *   [ ... ]                                     (plain array)
+ *   { data: [...], meta: { total, ... } }       (API Resource collection)
+ *   { data: [...], total, current_page, ... }   (raw paginator)
+ */
+export function mapPaginated(response, mapItem) {
+  const rows = Array.isArray(response) ? response : (response && (response.data ?? response.items)) || [];
+  const meta = (response && !Array.isArray(response) && (response.meta ?? response)) || {};
+
+  const total = Number(meta.total ?? rows.length);
+  const perPage = Number(meta.per_page ?? meta.perPage ?? (rows.length || 10));
+  const page = Number(meta.current_page ?? meta.page ?? 1);
+  const lastPage = Number(meta.last_page ?? Math.max(1, Math.ceil(total / perPage)));
+
+  return { items: rows.map(mapItem), total, page, perPage, lastPage };
+}
+
+export function mapList(response, mapItem) {
+  const rows = Array.isArray(response) ? response : (response && (response.data ?? response.items)) || [];
+  return rows.map(mapItem);
+}
+
+/** Single resource: { data: {...} } or {...} */
+export const unwrap = (response) => (response && response.data !== undefined ? response.data : response);
+
+export const mapAdmin = (raw) => ({
+  id: raw.id,
+  name: raw.name ?? '',
+  email: raw.email ?? '',
+});
+
+export const mapCategory = (raw) => ({
+  id: raw.id,
+  name: raw.name ?? '',
+  booksCount: raw.books_count ?? raw.booksCount ?? null,
+});
+
+export const mapBook = (raw) => ({
+  id: raw.id,
+  name: raw.name ?? '',
+  author: raw.author ?? '',
+  description: raw.description ?? '',
+  price: Number(raw.price ?? 0),
+  quantity: Number(raw.quantity ?? 0),
+  evaluation: Number(raw.evaluation ?? 0),
+  imageUrl: resolveMediaUrl(raw.image_url ?? raw.image),
+  categoryId: raw.category_id ?? (raw.category && raw.category.id) ?? null,
+  categoryName: (raw.category && raw.category.name) ?? raw.category_name ?? '',
+});
+
+export const mapOrder = (raw) => ({
+  id: raw.id,
+  userId: raw.user_id ?? (raw.user && typeof raw.user === 'object' ? raw.user.id : null) ?? null,
+  userName: (raw.user && (raw.user.name ?? raw.user)) ?? raw.user_name ?? '',
+  orderStatus: raw.order_status ?? '',
+  paymentStatus: raw.payment_status ?? '',
+  totalAmount: Number(raw.total_amount ?? 0),
+  address: raw.address ?? '',
+  paymentMethod: raw.payment_method ?? '',
+});
+
+/** UI book values -> multipart body expected by the backend. */
+export function toBookFormData(values) {
+  const form = new FormData();
+  form.append('name', values.name.trim());
+  form.append('author', values.author.trim());
+  form.append('description', values.description.trim());
+  form.append('quantity', values.quantity);
+  form.append('price', values.price);
+  form.append('evaluation', values.evaluation);
+  form.append('category_id', values.categoryId);
+  if (values.image instanceof File) form.append('image', values.image);
+  if (values.removeImage) form.append('remove_image', '1');
+  return form;
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\services\api\auth.api.js ===
+
+import { ENDPOINTS } from '@/config/endpoints';
+import { tokenStorage } from '@/utils/storage';
+import { http } from '../http';
+import ApiError from '../ApiError';
+import { mapAdmin, unwrap } from '../mappers';
+
+async function me() {
+  return mapAdmin(unwrap(await http.get(ENDPOINTS.auth.me)));
+}
+
+async function login({ email, password }) {
+  const response = await http.post(ENDPOINTS.auth.login, { body: { email, password }, auth: false });
+
+  const token = response && (response.token ?? response.access_token ?? (response.data && response.data.token));
+  if (!token) throw new ApiError({ message: 'Unexpected response from the server.', status: 500 });
+  tokenStorage.set(token);
+
+  const rawUser = response.user ?? (response.data && response.data.user);
+  return { user: rawUser ? mapAdmin(rawUser) : await me() };
+}
+
+async function logout() {
+  try {
+    await http.post(ENDPOINTS.auth.logout);
+  } finally {
+    tokenStorage.clear();
+  }
+}
+
+async function updateProfile({ name, email }) {
+  const response = await http.put(ENDPOINTS.auth.profile, { body: { name: name.trim(), email: email.trim() } });
+  return mapAdmin(unwrap(response));
+}
+
+async function updatePassword({ currentPassword, password, passwordConfirmation }) {
+  await http.put(ENDPOINTS.auth.password, {
+    body: {
+      current_password: currentPassword,
+      password,
+      password_confirmation: passwordConfirmation,
+    },
+  });
+}
+
+export const authApi = { login, logout, me, updateProfile, updatePassword };
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\services\api\books.api.js ===
+
+import { ENDPOINTS } from '@/config/endpoints';
+import { http } from '../http';
+import { mapBook, mapPaginated, toBookFormData, unwrap } from '../mappers';
+
+async function list({ page, perPage, search, searchBy, categoryId } = {}) {
+  const response = await http.get(ENDPOINTS.books.collection, {
+    params: {
+      page,
+      per_page: perPage,
+      search,
+      search_by: searchBy && searchBy !== 'all' ? searchBy : undefined,
+      category_id: categoryId,
+    },
+  });
+  return mapPaginated(response, mapBook);
+}
+
+async function get(id) {
+  return mapBook(unwrap(await http.get(ENDPOINTS.books.item(id))));
+}
+
+async function create(values) {
+  return mapBook(unwrap(await http.post(ENDPOINTS.books.collection, { body: toBookFormData(values) })));
+}
+
+async function update(id, values) {
+  // PHP/Laravel cannot read multipart bodies sent with PUT, so we POST with a `_method` override.
+  const body = toBookFormData(values);
+  body.append('_method', 'PUT');
+  return mapBook(unwrap(await http.post(ENDPOINTS.books.item(id), { body })));
+}
+
+async function remove(id) {
+  await http.delete(ENDPOINTS.books.item(id));
+}
+
+export const booksApi = { list, get, create, update, remove };
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\services\api\categories.api.js ===
+
+import { ENDPOINTS } from '@/config/endpoints';
+import { http } from '../http';
+import { mapCategory, mapList, unwrap } from '../mappers';
+
+async function list() {
+  return mapList(await http.get(ENDPOINTS.categories.collection), mapCategory);
+}
+
+async function create({ name }) {
+  return mapCategory(unwrap(await http.post(ENDPOINTS.categories.collection, { body: { name: name.trim() } })));
+}
+
+async function update(id, { name }) {
+  return mapCategory(unwrap(await http.put(ENDPOINTS.categories.item(id), { body: { name: name.trim() } })));
+}
+
+async function remove(id) {
+  await http.delete(ENDPOINTS.categories.item(id));
+}
+
+export const categoriesApi = { list, create, update, remove };
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\services\api\orders.api.js ===
+
+import { ENDPOINTS } from '@/config/endpoints';
+import { http } from '../http';
+import { mapOrder, mapPaginated, unwrap } from '../mappers';
+
+async function list({ page, perPage, search, orderStatus, paymentStatus } = {}) {
+  const response = await http.get(ENDPOINTS.orders.collection, {
+    params: {
+      page,
+      per_page: perPage,
+      search,
+      order_status: orderStatus,
+      payment_status: paymentStatus,
+    },
+  });
+  return mapPaginated(response, mapOrder);
+}
+
+async function get(id) {
+  return mapOrder(unwrap(await http.get(ENDPOINTS.orders.item(id))));
+}
+
+async function update(id, { paymentStatus, orderStatus }) {
+  const response = await http.put(ENDPOINTS.orders.item(id), {
+    body: { payment_status: paymentStatus, order_status: orderStatus },
+  });
+  return mapOrder(unwrap(response));
+}
+
+export const ordersApi = { list, get, update };
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\services\mock\auth.mock.js ===
+
+import { tokenStorage } from '@/utils/storage';
+import ApiError from '../ApiError';
+import { db, wait } from './db';
+
+const publicAdmin = () => ({ id: db.admin.id, name: db.admin.name, email: db.admin.email });
+
+async function login({ email, password }) {
+  await wait(500);
+  if (email.trim().toLowerCase() !== db.admin.email || password !== db.admin.password) {
+    throw new ApiError({
+      message: 'Invalid email or password',
+      status: 422,
+      fieldErrors: { email: 'Invalid email or password', password: 'Invalid email or password' },
+    });
+  }
+  tokenStorage.set('mock-token');
+  return { user: publicAdmin() };
+}
+
+async function logout() {
+  await wait(150);
+  tokenStorage.clear();
+}
+
+async function me() {
+  await wait(200);
+  if (!tokenStorage.get()) throw new ApiError({ message: 'Unauthenticated.', status: 401 });
+  return publicAdmin();
+}
+
+async function updateProfile({ name, email }) {
+  await wait();
+  db.admin.name = name.trim();
+  db.admin.email = email.trim().toLowerCase();
+  return publicAdmin();
+}
+
+async function updatePassword({ currentPassword, password }) {
+  await wait();
+  if (currentPassword !== db.admin.password) {
+    throw new ApiError({
+      message: 'The current password is incorrect.',
+      status: 422,
+      fieldErrors: { current_password: 'The current password is incorrect.' },
+    });
+  }
+  db.admin.password = password;
+}
+
+export const authMock = { login, logout, me, updateProfile, updatePassword };
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\services\mock\books.mock.js ===
+
+import ApiError from '../ApiError';
+import { db, paginate, readFileAsDataUrl, wait } from './db';
+
+const notFound = () => new ApiError({ message: 'Book not found.', status: 404 });
+
+const textIncludes = (value, query) => String(value).toLowerCase().includes(query);
+
+function matchesSearch(book, searchBy, query) {
+  switch (searchBy) {
+    case 'name':
+      return textIncludes(book.name, query);
+    case 'author':
+      return textIncludes(book.author, query);
+    case 'price':
+      return textIncludes(book.price, query);
+    case 'quantity':
+      return String(book.quantity) === query;
+    case 'id':
+      return String(book.id) === query;
+    default:
+      return (
+        textIncludes(book.name, query) ||
+        textIncludes(book.author, query) ||
+        textIncludes(book.categoryName, query) ||
+        String(book.quantity) === query ||
+        String(book.id) === query
+      );
+  }
+}
+
+async function list({ page = 1, perPage = 10, search = '', searchBy = 'all', categoryId = '' } = {}) {
+  await wait();
+  const query = String(search).trim().toLowerCase();
+
+  const rows = db.books
+    .filter((book) => !categoryId || String(book.categoryId) === String(categoryId))
+    .filter((book) => !query || matchesSearch(book, searchBy, query));
+
+  return paginate(rows, page, perPage);
+}
+
+async function get(id) {
+  await wait(200);
+  const book = db.books.find((item) => String(item.id) === String(id));
+  if (!book) throw notFound();
+  return { ...book };
+}
+
+async function buildFields(values, current = {}) {
+  const category = db.categories.find((item) => String(item.id) === String(values.categoryId));
+  let imageUrl = current.imageUrl ?? null;
+  if (values.removeImage) imageUrl = null;
+  if (values.image instanceof File) imageUrl = await readFileAsDataUrl(values.image);
+
+  return {
+    name: values.name.trim(),
+    author: values.author.trim(),
+    description: values.description.trim(),
+    quantity: Number(values.quantity),
+    price: Number(values.price),
+    evaluation: Number(values.evaluation),
+    categoryId: category ? category.id : null,
+    categoryName: category ? category.name : '',
+    imageUrl,
+  };
+}
+
+async function create(values) {
+  await wait(500);
+  const book = { id: db.nextBookId++, ...(await buildFields(values)) };
+  db.books.push(book);
+  return { ...book };
+}
+
+async function update(id, values) {
+  await wait(500);
+  const index = db.books.findIndex((item) => String(item.id) === String(id));
+  if (index === -1) throw notFound();
+  db.books[index] = { ...db.books[index], ...(await buildFields(values, db.books[index])) };
+  return { ...db.books[index] };
+}
+
+async function remove(id) {
+  await wait(400);
+  const index = db.books.findIndex((item) => String(item.id) === String(id));
+  if (index === -1) throw notFound();
+  db.books.splice(index, 1);
+}
+
+export const booksMock = { list, get, create, update, remove };
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\services\mock\categories.mock.js ===
+
+import ApiError from '../ApiError';
+import { db, wait } from './db';
+
+const withCount = (category) => ({
+  ...category,
+  booksCount: db.books.filter((book) => book.categoryId === category.id).length,
+});
+
+const nameTaken = (name, ignoreId) =>
+  db.categories.some((c) => c.id !== ignoreId && c.name.toLowerCase() === name.trim().toLowerCase());
+
+const duplicateError = () =>
+  new ApiError({
+    message: 'This category already exists.',
+    status: 422,
+    fieldErrors: { name: 'This category already exists.' },
+  });
+
+async function list() {
+  await wait(250);
+  return db.categories.map(withCount);
+}
+
+async function create({ name }) {
+  await wait(400);
+  if (nameTaken(name)) throw duplicateError();
+  const category = { id: db.nextCategoryId++, name: name.trim() };
+  db.categories.push(category);
+  return withCount(category);
+}
+
+async function update(id, { name }) {
+  await wait(400);
+  const category = db.categories.find((item) => item.id === id);
+  if (!category) throw new ApiError({ message: 'Category not found.', status: 404 });
+  if (nameTaken(name, id)) throw duplicateError();
+  category.name = name.trim();
+  // keep the denormalised name on books in sync
+  db.books.forEach((book) => {
+    if (book.categoryId === id) book.categoryName = category.name;
+  });
+  return withCount(category);
+}
+
+async function remove(id) {
+  await wait(400);
+  const index = db.categories.findIndex((item) => item.id === id);
+  if (index === -1) throw new ApiError({ message: 'Category not found.', status: 404 });
+  if (db.books.some((book) => book.categoryId === id)) {
+    throw new ApiError({
+      message: 'This category still has books. Move or delete them first.',
+      status: 409,
+    });
+  }
+  db.categories.splice(index, 1);
+}
+
+export const categoriesMock = { list, create, update, remove };
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\services\mock\db.js ===
+
+/**
+ * In-memory fake database used when VITE_USE_MOCK=true.
+ * Data resets every time the page is reloaded.
+ */
+
+export const wait = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export const readFileAsDataUrl = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+export function paginate(rows, page = 1, perPage = 10) {
+  const total = rows.length;
+  const lastPage = Math.max(1, Math.ceil(total / perPage));
+  const start = (page - 1) * perPage;
+  return { items: rows.slice(start, start + perPage), total, page, perPage, lastPage };
+}
+
+const COVER_COLORS = ['#1A6BFF', '#12B76A', '#F79009', '#7A5AF8', '#EE46BC', '#0BA5EC'];
+
+function makeCover(title, index) {
+  const color = COVER_COLORS[index % COVER_COLORS.length];
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' width='300' height='420' viewBox='0 0 300 420'>` +
+    `<rect width='300' height='420' rx='18' fill='${color}'/>` +
+    `<rect x='22' y='22' width='256' height='376' rx='12' fill='none' stroke='white' stroke-opacity='.55' stroke-width='3'/>` +
+    `<text x='150' y='215' fill='white' font-family='Arial' font-size='32' font-weight='700' text-anchor='middle'>${title}</text>` +
+    `</svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+const categories = [
+  { id: 1, name: 'Business & Economics' },
+  { id: 2, name: 'Children Books' },
+  { id: 3, name: 'Biology & Memoir' },
+  { id: 4, name: 'Fiction' },
+  { id: 5, name: 'Science' },
+];
+
+const bookNames = [
+  'Book1', 'Book2', 'Book3', 'Deep Work', 'The Hobbit', 'Cosmos', 'Atomic Habits', 'Matilda',
+  'The Selfish Gene', 'Sapiens', 'Dune', 'Educated', 'Zero to One', 'The Gruffalo', 'Brave New World',
+  'Becoming', 'A Brief History of Time', 'Good Economics', 'Charlotte Web', 'Silent Spring',
+  'Neuromancer', 'Thinking Fast and Slow', 'The Alchemist', 'Kindred',
+];
+const authors = ['qweew', 'afds', 'Cal Newport', 'J. R. R. Tolkien', 'Carl Sagan', 'James Clear', 'Roald Dahl', 'Richard Dawkins'];
+
+const books = bookNames.map((name, i) => {
+  const category = categories[i % categories.length];
+  return {
+    id: i + 1,
+    name,
+    author: authors[i % authors.length],
+    description: i < 3 ? 'qewqwewq' : `A short description for ${name}.`,
+    price: 12 + (i % 6) * 3,
+    quantity: i === 0 ? 0 : (i * 7) % 31,
+    evaluation: Number((3 + (i % 5) * 0.5).toFixed(2)),
+    imageUrl: i === 2 ? null : makeCover(name.slice(0, 14), i),
+    categoryId: category.id,
+    categoryName: category.name,
+  };
+});
+
+const userNames = ['mohamad', 'mouhanad', 'sara', 'lina', 'omar', 'huda', 'yazan'];
+const orderStatuses = ['preparation', 'preparation', 'sent', 'recipient'];
+
+const orders = Array.from({ length: 14 }, (_, i) => ({
+  id: i + 1,
+  userName: userNames[i % userNames.length],
+  orderStatus: orderStatuses[i % orderStatuses.length],
+  paymentStatus: i % 3 === 0 ? 'paid' : 'unpaid',
+  totalAmount: 12 * ((i % 4) + 1),
+  address: ['Damascus - Mazzeh', 'Aleppo - Aziziyah', 'Homs - Inshaat', 'Latakia - Center'][i % 4],
+  paymentMethod: 'sham_cash',
+}));
+
+export const db = {
+  admin: { id: 1, name: 'Mouhanad', email: 'admin@readora.app', password: '12345678' },
+  categories,
+  books,
+  orders,
+  nextBookId: books.length + 1,
+  nextCategoryId: categories.length + 1,
+};
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\services\mock\orders.mock.js ===
+
+import { getOrderStatusIndex } from '@/constants/orders';
+import ApiError from '../ApiError';
+import { db, paginate, wait } from './db';
+
+const notFound = () => new ApiError({ message: 'Order not found.', status: 404 });
+
+async function list({ page = 1, perPage = 10, search = '', orderStatus = '', paymentStatus = '' } = {}) {
+  await wait();
+  const query = String(search).trim().toLowerCase();
+
+  const rows = db.orders
+    .filter((order) => !orderStatus || order.orderStatus === orderStatus)
+    .filter((order) => !paymentStatus || order.paymentStatus === paymentStatus)
+    .filter(
+      (order) =>
+        !query || order.userName.toLowerCase().includes(query) || String(order.id) === query,
+    );
+
+  return paginate(rows, page, perPage);
+}
+
+async function get(id) {
+  await wait(200);
+  const order = db.orders.find((item) => String(item.id) === String(id));
+  if (!order) throw notFound();
+  return { ...order };
+}
+
+async function update(id, { paymentStatus, orderStatus }) {
+  await wait(500);
+  const order = db.orders.find((item) => String(item.id) === String(id));
+  if (!order) throw notFound();
+
+  // Same rule the real backend must enforce: an order status can never go backwards.
+  if (getOrderStatusIndex(orderStatus) < getOrderStatusIndex(order.orderStatus)) {
+    throw new ApiError({
+      message: 'The order status cannot go back to a previous stage.',
+      status: 422,
+      fieldErrors: { order_status: 'The order status cannot go back to a previous stage.' },
+    });
+  }
+
+  order.paymentStatus = paymentStatus;
+  order.orderStatus = orderStatus;
+  return { ...order };
+}
+
+export const ordersMock = { list, get, update };
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\styles\base.css ===
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--color-primary-hover);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+img {
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\styles\index.css ===
+
+@import './variables.css';
+@import './base.css';
+@import './patterns.css';
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\styles\patterns.css ===
+
+/* Small layout patterns shared by several pages */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.card:not(.card--padded) {
+  overflow: hidden; /* keeps table corners rounded */
+}
+
+.card--padded {
+  padding: 24px;
+}
+
+.card__title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.card__subtitle {
+  margin-top: 2px;
+  color: var(--color-text-muted);
+}
+
+.card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+/* Filters bar above a table */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.toolbar__grow {
+  flex: 1 1 260px;
+  min-width: 200px;
+}
+
+.toolbar__select {
+  flex: 0 0 170px;
+}
+
+.toolbar__hint {
+  width: 100%;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* Two column form, one column on small screens */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 24px;
+}
+
+.form-grid__full {
+  grid-column: 1 / -1;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.text-muted {
+  color: var(--color-text-muted);
+}
+
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 720px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .card--padded {
+    padding: 18px;
+  }
+
+  .toolbar__select {
+    flex: 1 1 140px;
+  }
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\styles\variables.css ===
+
+/* Design tokens taken from the Readora mobile app (Figma): blue brand, white surfaces, rounded shapes, Inter font. */
+:root {
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --color-primary: #1a6bff;
+  --color-primary-hover: #0f5ae0;
+  --color-primary-soft: #eaf1ff;
+  --color-primary-ring: rgba(26, 107, 255, 0.18);
+
+  --color-text: #0f172a;
+  --color-text-soft: #475467;
+  --color-text-muted: #8a94a6;
+
+  --color-bg: #f5f7fb;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f2f4f7;
+  --color-border: #e4e7ec;
+  --color-border-strong: #d0d5dd;
+
+  --color-danger: #d92d20;
+  --color-danger-hover: #b42318;
+  --color-danger-soft: #fef3f2;
+  --color-success: #039855;
+  --color-success-soft: #ecfdf3;
+  --color-warning: #b54708;
+  --color-warning-soft: #fffaeb;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 20px rgba(16, 24, 40, 0.04);
+  --shadow-pop: 0 16px 40px rgba(16, 24, 40, 0.16);
+
+  --sidebar-width: 264px;
+  --topbar-height: 68px;
+  --page-max-width: 1200px;
+}
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\utils\classNames.js ===
+
+export const cx = (...args) => args.flat().filter(Boolean).join(' ');
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\utils\format.js ===
+
+import { CURRENCY } from '@/constants/app';
+
+const currencyFormatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: CURRENCY });
+
+export const formatCurrency = (value) => currencyFormatter.format(Number(value) || 0);
+
+export const formatDecimal = (value, digits = 2) => (Number(value) || 0).toFixed(digits);
+
+/** "sham_cash" -> "Sham Cash" */
+export const humanize = (value) =>
+  String(value ?? '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+
+export const getInitials = (name = '') => {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  return parts
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('');
+};
+
+/** "categoryId" -> "category_id" */
+export const toSnakeCase = (value) => value.replace(/[A-Z]/g, (char) => `_${char.toLowerCase()}`);
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\utils\inputFilters.js ===
+
+/** Keeps digits only: "12ab3" -> "123" */
+export const digitsOnly = (value) => value.replace(/\D/g, '');
+
+/** Keeps digits and a single dot with at most `maxDecimals` decimals: "1.2.3x" -> "1.23" */
+export const decimalOnly = (value, maxDecimals = 2) => {
+  const cleaned = value.replace(/[^\d.]/g, '');
+  const [integer, ...rest] = cleaned.split('.');
+  if (rest.length === 0) return integer;
+  return `${integer}.${rest.join('').slice(0, maxDecimals)}`;
+};
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\utils\storage.js ===
+
+const TOKEN_KEY = 'readora_admin_token';
+
+// Wrapped in try/catch because storage can be blocked (private mode, etc.)
+export const tokenStorage = {
+  get() {
+    try {
+      return localStorage.getItem(TOKEN_KEY);
+    } catch {
+      return null;
+    }
+  },
+  set(token) {
+    try {
+      localStorage.setItem(TOKEN_KEY, token);
+    } catch {
+      /* ignore */
+    }
+  },
+  clear() {
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+    } catch {
+      /* ignore */
+    }
+  },
+};
+
+
+=== C:\Users\yaman\Desktop\readora-admin-dashboard\src\utils\validators.js ===
+
+import { BOOK_LIMITS } from '@/constants/books';
+import { toSnakeCase } from '@/utils/format';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const isBlank = (value) => String(value ?? '').trim() === '';
+
+/** Each validator returns an object: { fieldName: 'error message' }. Empty object = valid. */
+
+export function validateLogin({ email, password }) {
+  const errors = {};
+  if (isBlank(email)) errors.email = 'Email is required';
+  else if (!EMAIL_REGEX.test(email.trim())) errors.email = 'Invalid email';
+  if (!password) errors.password = 'Password is required';
+  else if (password.length <= 7) errors.password = 'Password must be more than 7 characters';
+  return errors;
+}
+
+export function validateBook(values) {
+  const errors = {};
+
+  if (isBlank(values.name)) errors.name = 'Name is required';
+  else if (values.name.trim().length > BOOK_LIMITS.nameMax)
+    errors.name = `Name must be at most ${BOOK_LIMITS.nameMax} characters`;
+
+  if (isBlank(values.author)) errors.author = 'Author is required';
+  else if (values.author.trim().length > BOOK_LIMITS.authorMax)
+    errors.author = `Author must be at most ${BOOK_LIMITS.authorMax} characters`;
+
+  if (isBlank(values.quantity)) errors.quantity = 'Quantity is required';
+  else if (!/^\d+$/.test(values.quantity)) errors.quantity = 'Quantity must be a whole number';
+  else if (Number(values.quantity) > BOOK_LIMITS.quantityMax)
+    errors.quantity = `Quantity cannot exceed ${BOOK_LIMITS.quantityMax}`;
+
+  if (isBlank(values.price)) errors.price = 'Price is required';
+  else if (!/^\d+(\.\d{1,2})?$/.test(values.price)) errors.price = 'Enter a valid price (e.g. 12.50)';
+  else if (Number(values.price) <= 0) errors.price = 'Price must be greater than 0';
+  else if (Number(values.price) > BOOK_LIMITS.priceMax) errors.price = 'Price is too high';
+
+  if (isBlank(values.description)) errors.description = 'Description is required';
+  else if (values.description.trim().length > BOOK_LIMITS.descriptionMax)
+    errors.description = `Description must be at most ${BOOK_LIMITS.descriptionMax} characters`;
+
+  if (isBlank(values.categoryId)) errors.categoryId = 'Please select a category';
+
+  if (isBlank(values.evaluation)) errors.evaluation = 'Evaluation is required';
+  else if (!/^\d+(\.\d{1,2})?$/.test(values.evaluation)) errors.evaluation = 'Enter a valid number';
+  else if (
+    Number(values.evaluation) < BOOK_LIMITS.evaluationMin ||
+    Number(values.evaluation) > BOOK_LIMITS.evaluationMax
+  )
+    errors.evaluation = `Evaluation must be between ${BOOK_LIMITS.evaluationMin} and ${BOOK_LIMITS.evaluationMax}`;
+
+  return errors;
+}
+
+export function validateCategory({ name }) {
+  const errors = {};
+  if (isBlank(name)) errors.name = 'Category name is required';
+  else if (name.trim().length > 60) errors.name = 'Category name must be at most 60 characters';
+  return errors;
+}
+
+export function validateProfile({ name, email }) {
+  const errors = {};
+  if (isBlank(name)) errors.name = 'Name is required';
+  if (isBlank(email)) errors.email = 'Email is required';
+  else if (!EMAIL_REGEX.test(email.trim())) errors.email = 'Invalid email';
+  return errors;
+}
+
+export function validatePassword({ currentPassword, password, passwordConfirmation }) {
+  const errors = {};
+  if (!currentPassword) errors.currentPassword = 'Current password is required';
+  if (!password) errors.password = 'New password is required';
+  else if (password.length < 8) errors.password = 'Password must be at least 8 characters';
+  else if (password === currentPassword) errors.password = 'New password must be different from the current one';
+  if (!passwordConfirmation) errors.passwordConfirmation = 'Please confirm the new password';
+  else if (passwordConfirmation !== password) errors.passwordConfirmation = 'Passwords do not match';
+  return errors;
+}
+
+/**
+ * Picks the backend validation errors (usually snake_case, Laravel style)
+ * and returns them using the form's camelCase field names.
+ * e.g. { category_id: '...' } -> { categoryId: '...' }
+ */
+export function pickServerErrors(fieldErrors, formKeys) {
+  const result = {};
+  if (!fieldErrors) return result;
+  formKeys.forEach((key) => {
+    const message = fieldErrors[key] ?? fieldErrors[toSnakeCase(key)];
+    if (message) result[key] = message;
+  });
+  return result;
+}
+

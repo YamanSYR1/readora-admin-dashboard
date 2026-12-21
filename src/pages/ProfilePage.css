@@ -1,0 +1,15 @@
+.profile {
+  max-width: 820px;
+}
+
+.profile__identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.profile__name {
+  font-size: 18px;
+  font-weight: 700;
+}

@@ -1,0 +1,237 @@
+/* Login composition: the cover gradually dissolves into the white sign-in area. */
+.login {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+/* Extend the new cover beneath the right panel so the fade is a true image-to-white blend. */
+.login::before {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  content: '';
+  background: #d7d0c4 url('/images/login-cover.webp') left center / cover no-repeat;
+  pointer-events: none;
+}
+
+/* The image remains strong behind the left caption, then fades through the form and to white. */
+.login::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: '';
+  background: linear-gradient(
+    90deg,
+    rgba(248, 250, 252, 0) 0%,
+    rgba(248, 250, 252, 0) 34%,
+    rgba(248, 250, 252, .05) 40%,
+    rgba(248, 250, 252, .20) 45%,
+    rgba(248, 250, 252, .48) 50%,
+    rgba(248, 250, 252, .72) 55%,
+    rgba(248, 250, 252, .90) 60%,
+    rgba(248, 250, 252, .97) 72%,
+    rgba(248, 250, 252, .985) 92%,
+    rgba(248, 250, 252, .99) 100%
+  );
+  pointer-events: none;
+}
+
+.login__cover {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  min-height: 100vh;
+  overflow: hidden;
+  background: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.login__cover-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: clamp(24px, 3.2vw, 48px);
+  pointer-events: none;
+}
+
+.login__cover-text {
+  max-width: 440px;
+  margin: 0;
+  color: #fff;
+  font-size: clamp(19px, 1.8vw, 25px);
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -.025em;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .24);
+  user-select: text;
+  -webkit-user-select: text;
+  pointer-events: auto;
+}
+
+.login__panel {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 100vh;
+  padding: 48px clamp(32px, 7vw, 96px);
+  background: transparent;
+}
+
+.login__form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 404px;
+  margin: 0 auto;
+  transform: translateX(clamp(10px, 1.5vw, 26px));
+}
+
+.login__form > .logo {
+  align-self: flex-start;
+  margin-bottom: 12px;
+}
+
+.login__form > .logo .logo__mark {
+  width: 40px;
+  height: 40px;
+}
+
+.login__form > .logo .logo__name {
+  font-size: 25px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.login__intro {
+  margin-bottom: 4px;
+}
+
+.login__title {
+  color: #111827;
+  font-size: clamp(27px, 2.7vw, 34px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+}
+
+.login__subtitle {
+  margin-top: 8px;
+  color: #667085;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.login__form .field {
+  gap: 7px;
+}
+
+.login__form .field__label {
+  color: #101828;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.login__form .control {
+  min-height: 46px;
+  border-color: #d0d5dd;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
+}
+
+.login__form .control:focus-within {
+  border-color: #8aa9df;
+  box-shadow: 0 0 0 3px rgba(26, 107, 255, .12);
+}
+
+.login__form .control__input {
+  height: 44px;
+  font-size: 15px;
+}
+
+.login__form .control--error,
+.login__form .control--error:hover {
+  border-color: #d92d20;
+  background: #fff;
+}
+
+.login__form .control--error:focus-within {
+  box-shadow: 0 0 0 3px rgba(217, 45, 32, .12);
+}
+
+.login__form .field__error {
+  margin-top: 1px;
+  font-size: 12px;
+}
+
+.login__form > button {
+  min-height: 46px;
+  margin-top: 4px;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.login__form-error {
+  color: var(--color-danger);
+  font-size: 13px;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .login {
+    grid-template-columns: minmax(0, .9fr) minmax(390px, 1.1fr);
+  }
+
+  .login__panel {
+    padding-inline: 32px;
+  }
+
+  .login__form {
+    transform: translateX(10px);
+  }
+
+}
+
+@media (max-width: 700px) {
+  .login {
+    display: block;
+    min-height: 100vh;
+    overflow: auto;
+  }
+
+  .login::before,
+  .login::after {
+    display: none;
+  }
+
+  .login__cover {
+    display: none;
+  }
+
+  .login__panel {
+    min-height: 100vh;
+    padding: 36px 24px;
+    background: #f8fafc;
+  }
+
+  .login__form {
+    max-width: 420px;
+    transform: none;
+  }
+}
