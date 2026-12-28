@@ -1,35 +1,29 @@
-/**
- * ALL backend routes live here.
- * If your backend uses different URLs, this is the first file to edit.
- * (Field names are adjusted in services/mappers.js)
- */
+//بيقرا مسارات ال API من ملف واحد مشان يسهل التعديل عليها
 export const ENDPOINTS = {
   auth: {
-    login: '/admin/login',
-    logout: '/admin/logout',
-    me: '/admin/me',
-    profile: '/admin/profile',
-    password: '/admin/password',
+    login: '/login',
+    logout: '/logout',
+    me: '/me',
+    profile: '/profile',
+    password: '/password',
   },
   books: {
-    collection: '/admin/books',
-    item: (id) => `/admin/books/${id}`,
+    list: '/index',
+    create: '/createBook',
+    update: (id) => `/UpdateBook/${id}`,
+    remove: (id) => `/DeleteBook/${id}`,
   },
   categories: {
-    collection: '/admin/categories',
-    item: (id) => `/admin/categories/${id}`,
+    list: '/getAllCategory',
+    create: '/AddCategory',
   },
   orders: {
-    collection: '/admin/orders',
-    item: (id) => `/admin/orders/${id}`,
+    list: '/showAllOrder',
+    update: (id) => `/updateOrder/${id}`,
   },
+
   notifications: {
-    collection: '/admin/notifications',
-    markRead: (id) => `/admin/notifications/${id}/read`,
-    markAllRead: '/admin/notifications/read-all',
-  },
-  reports: {
-    borrowedBooks: '/admin/reports/borrowed-books',
-    orders: '/admin/reports/orders',
+    list: '/notifications',
+    markRead: (id) => `/Readnotifications/${id}`,
   },
 };

@@ -1,7 +1,7 @@
-/** Keeps digits only: "12ab3" -> "123" */
+// بخلي الاحرف بس بالفيلد
 export const digitsOnly = (value) => value.replace(/\D/g, '');
 
-/** Keeps digits and a single dot with at most `maxDecimals` decimals: "1.2.3x" -> "1.23" */
+//مابخلي غير ارقام بالفيلد
 export const decimalOnly = (value, maxDecimals = 2) => {
   const cleaned = value.replace(/[^\d.]/g, '');
   const [integer, ...rest] = cleaned.split('.');

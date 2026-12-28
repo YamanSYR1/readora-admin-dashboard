@@ -1,20 +1,34 @@
 import { BOOK_LIMITS } from '@/constants/books';
 import { toSnakeCase } from '@/utils/format';
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_PATTERN = /^09\d{8}$/;
 const isBlank = (value) => String(value ?? '').trim() === '';
 
-/** Each validator returns an object: { fieldName: 'error message' }. Empty object = valid. */
+//كل الدوال التالية بتعمل فحص على القيم الممررة وبتعيد object فيه الأخطاء الموجودة حسب الفيلدس يلي فيها مشاكل
 
-export function validateLogin({ email, password }) {
+//الفاليديتور تبع صفحة تسجيل الدخول
+export function validateLogin(values) {
   const errors = {};
-  if (isBlank(email)) errors.email = 'Email is required';
-  else if (!EMAIL_REGEX.test(email.trim())) errors.email = 'Invalid email';
-  if (!password) errors.password = 'Password is required';
-  else if (password.length <= 7) errors.password = 'Password must be more than 7 characters';
+  const identifier = String(values?.email ?? '').trim();
+  const password = String(values?.password ?? '');
+
+  if (isBlank(identifier)) {
+    errors.email = 'Email or phone number is required.';
+  } else if (!EMAIL_PATTERN.test(identifier) && !PHONE_PATTERN.test(identifier)) {
+    errors.email = 'Enter a valid email or phone number.';
+  }
+
+  if (isBlank(password)) {
+    errors.password = 'Password is required.';
+  } else if (password.length < 8) {
+    errors.password = 'Password must be at least 8 characters.';
+  }
+
   return errors;
 }
 
+//فاليديتور صفحة إنشاء أو تعديل كتاب
 export function validateBook(values) {
   const errors = {};
 
@@ -52,22 +66,22 @@ export function validateBook(values) {
 
   return errors;
 }
-
+// فاليديتور صفحة إنشاء أو تعديل تصنيف
 export function validateCategory({ name }) {
   const errors = {};
   if (isBlank(name)) errors.name = 'Category name is required';
   else if (name.trim().length > 60) errors.name = 'Category name must be at most 60 characters';
   return errors;
 }
-
+// فاليديتور صفحة تعديل بروفايل
 export function validateProfile({ name, email }) {
   const errors = {};
   if (isBlank(name)) errors.name = 'Name is required';
   if (isBlank(email)) errors.email = 'Email is required';
-  else if (!EMAIL_REGEX.test(email.trim())) errors.email = 'Invalid email';
+  else if (!EMAIL_PATTERN.test(email.trim())) errors.email = 'Invalid email';
   return errors;
 }
-
+// فاليديتور تغيير كلمة المرور
 export function validatePassword({ currentPassword, password, passwordConfirmation }) {
   const errors = {};
   if (!currentPassword) errors.currentPassword = 'Current password is required';
@@ -79,11 +93,7 @@ export function validatePassword({ currentPassword, password, passwordConfirmati
   return errors;
 }
 
-/**
- * Picks the backend validation errors (usually snake_case, Laravel style)
- * and returns them using the form's camelCase field names.
- * e.g. { category_id: '...' } -> { categoryId: '...' }
- */
+// بتاخد الأخطاء المرسلة من السيرفر وبترجع object فيه بس الأخطاء الخاصة بالفيلدس يلي موجودة بالصفحة الحالية
 export function pickServerErrors(fieldErrors, formKeys) {
   const result = {};
   if (!fieldErrors) return result;

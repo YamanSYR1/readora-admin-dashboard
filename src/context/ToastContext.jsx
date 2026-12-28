@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import Icon from '@/components/ui/Icon';
 import '@/components/ui/Toast.css';
-
+/*
+يوفر اشعارات لتسهيل عرض رسائل التنبيه (toasts) في أي مكان في التطبيق.
+*/
 const ToastContext = createContext(null);
 const TOAST_DURATION_MS = 4000;
 

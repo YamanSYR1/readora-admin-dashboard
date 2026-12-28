@@ -1,6 +1,6 @@
 const TOKEN_KEY = 'readora_admin_token';
 
-// Wrapped in try/catch because storage can be blocked (private mode, etc.)
+// بحفظ التوكن باللوكال ستورج وبيعمل get و set و clear
 export const tokenStorage = {
   get() {
     try {
@@ -13,14 +13,14 @@ export const tokenStorage = {
     try {
       localStorage.setItem(TOKEN_KEY, token);
     } catch {
-      /* ignore */
+
     }
   },
   clear() {
     try {
       localStorage.removeItem(TOKEN_KEY);
     } catch {
-      /* ignore */
+
     }
   },
 };

@@ -6,7 +6,7 @@ export const formatCurrency = (value) => currencyFormatter.format(Number(value) 
 
 export const formatDecimal = (value, digits = 2) => (Number(value) || 0).toFixed(digits);
 
-/** "sham_cash" -> "Sham Cash" */
+// بعمل تحويل من snake_case ل camelCase
 export const humanize = (value) =>
   String(value ?? '')
     .replace(/[_-]+/g, ' ')
@@ -21,7 +21,7 @@ export const getInitials = (name = '') => {
     .join('');
 };
 
-/** "categoryId" -> "category_id" */
+// بعمل تحويل من camelCase ل snake_case
 export const toSnakeCase = (value) => value.replace(/[A-Z]/g, (char) => `_${char.toLowerCase()}`);
 
 const dateFormatter = new Intl.DateTimeFormat('en-US', {
@@ -29,7 +29,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
 });
-
+// بعمل تحويل من تاريخ ل string
 export const formatDate = (value) => {
   if (!value) return '—';
   const date = new Date(value);

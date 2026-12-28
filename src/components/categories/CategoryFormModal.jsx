@@ -6,25 +6,18 @@ import TextInput from '@/components/ui/TextInput';
 import { useToast } from '@/context/ToastContext';
 import { pickServerErrors, validateCategory } from '@/utils/validators';
 
-/**
- * One dialog for both "Add category" (category = null) and "Edit category".
- * onSubmit({ name }) must return a promise; throw to show an error.
- */
-export default function CategoryFormModal({ open, category, onClose, onSubmit }) {
+export default function CategoryFormModal({ open, onClose, onSubmit }) {
   const toast = useToast();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const isEdit = Boolean(category);
-
-  // Reset the form each time the dialog opens
   useEffect(() => {
     if (open) {
-      setName(category ? category.name : '');
+      setName('');
       setError('');
     }
-  }, [open, category]);
+  }, [open]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -49,7 +42,7 @@ export default function CategoryFormModal({ open, category, onClose, onSubmit })
   return (
     <Modal
       open={open}
-      title={isEdit ? 'Edit category' : 'New category'}
+      title="New category"
       busy={saving}
       onClose={onClose}
       footer={
@@ -58,7 +51,7 @@ export default function CategoryFormModal({ open, category, onClose, onSubmit })
             Cancel
           </Button>
           <Button type="submit" form="category-form" loading={saving}>
-            {isEdit ? 'Save changes' : 'Create'}
+            Create
           </Button>
         </>
       }

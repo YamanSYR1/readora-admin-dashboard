@@ -3,26 +3,31 @@ import { db, paginate, readFileAsDataUrl, wait } from './db';
 
 const notFound = () => new ApiError({ message: 'Book not found.', status: 404 });
 
-const textIncludes = (value, query) => String(value).toLowerCase().includes(query);
+const textIncludes = (value, query) => String(value ?? '').toLowerCase().includes(query);
 
 function matchesSearch(book, searchBy, query) {
   switch (searchBy) {
+    case 'id':
+      return String(book.id) === query;
+    case 'quantity':
+      return String(book.quantity) === query;
+    case 'price': {
+      const target = Number(query);
+      return Number.isNaN(target)
+        ? String(book.price).includes(query)
+        : Number(book.price) === target;
+    }
     case 'name':
       return textIncludes(book.name, query);
     case 'author':
       return textIncludes(book.author, query);
-    case 'price':
-      return textIncludes(book.price, query);
-    case 'quantity':
-      return String(book.quantity) === query;
-    case 'id':
-      return String(book.id) === query;
     default:
       return (
         textIncludes(book.name, query) ||
         textIncludes(book.author, query) ||
         textIncludes(book.categoryName, query) ||
         String(book.quantity) === query ||
+        String(book.price) === query ||
         String(book.id) === query
       );
   }
@@ -30,11 +35,12 @@ function matchesSearch(book, searchBy, query) {
 
 async function list({ page = 1, perPage = 10, search = '', searchBy = 'all', categoryId = '' } = {}) {
   await wait();
-  const query = String(search).trim().toLowerCase();
+  const query = String(search ?? '').trim().toLowerCase();
+  const field = searchBy || 'all';
 
   const rows = db.books
     .filter((book) => !categoryId || String(book.categoryId) === String(categoryId))
-    .filter((book) => !query || matchesSearch(book, searchBy, query));
+    .filter((book) => !query || matchesSearch(book, field, query));
 
   return paginate(rows, page, perPage);
 }
@@ -66,14 +72,14 @@ async function buildFields(values, current = {}) {
 }
 
 async function create(values) {
-  await wait(500);
+  await wait(400);
   const book = { id: db.nextBookId++, ...(await buildFields(values)) };
   db.books.push(book);
   return { ...book };
 }
 
 async function update(id, values) {
-  await wait(500);
+  await wait(400);
   const index = db.books.findIndex((item) => String(item.id) === String(id));
   if (index === -1) throw notFound();
   db.books[index] = { ...db.books[index], ...(await buildFields(values, db.books[index])) };
@@ -81,7 +87,7 @@ async function update(id, values) {
 }
 
 async function remove(id) {
-  await wait(400);
+  await wait(300);
   const index = db.books.findIndex((item) => String(item.id) === String(id));
   if (index === -1) throw notFound();
   db.books.splice(index, 1);

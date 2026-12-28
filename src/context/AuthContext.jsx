@@ -5,7 +5,13 @@ import { tokenStorage } from '@/utils/storage';
 
 const AuthContext = createContext(null);
 
-// status: 'loading' (checking saved token) | 'authenticated' | 'guest'
+/*
+ حالة تسجيل الدخول للمستخدم
+  - guest: المستخدم زائر (غير مسجل الدخول)
+  - loading: جاري التحقق من حالة تسجيل الدخول (مثلاً عند تحميل الصفحة)
+  - authenticated: المستخدم مسجل الدخول
+  - error: حدث خطأ أثناء التحقق من حالة تسجيل الدخول
+ */
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [status, setStatus] = useState(tokenStorage.get() ? 'loading' : 'guest');
@@ -16,12 +22,12 @@ export function AuthProvider({ children }) {
     setStatus('guest');
   }, []);
 
-  // When any request answers 401 the session is over -> back to the login page.
+  // لما يتم تسجيل الخروج تلقائياً عند انتهاء صلاحية التوكن (HTTP 401)
   useEffect(() => {
     setUnauthorizedHandler(clearSession);
   }, [clearSession]);
 
-  // On first load: if a token is saved, load the admin it belongs to.
+  // التحقق من حالة تسجيل الدخول عند تحميل الصفحة
   useEffect(() => {
     if (!tokenStorage.get()) return undefined;
     let cancelled = false;
@@ -52,7 +58,7 @@ export function AuthProvider({ children }) {
     try {
       await authService.logout();
     } catch {
-      /* even if the server call fails we still sign out locally */
+      //حتى لو حدث خطأ بالباك اند أثناء تسجيل الخروج، نريد مسح الجلسة على أي حال
     }
     clearSession();
   }, [clearSession]);

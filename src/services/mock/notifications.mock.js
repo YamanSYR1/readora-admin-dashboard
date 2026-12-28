@@ -4,20 +4,22 @@ async function list() {
   await wait(200);
   return db.notifications
     .map((item) => ({ ...item }))
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
 }
 
 async function markAsRead(id) {
-  await wait(120);
-  const item = db.notifications.find((entry) => String(entry.id) === String(id));
-  if (item) item.isRead = true;
+  await wait(150);
+  const target = db.notifications.find((item) => String(item.id) === String(id));
+  if (target) target.isRead = true;
+  return { id, isRead: true };
 }
 
 async function markAllAsRead() {
-  await wait(150);
-  db.notifications.forEach((entry) => {
-    entry.isRead = true;
+  await wait(200);
+  db.notifications.forEach((item) => {
+    item.isRead = true;
   });
+  return { ok: true };
 }
 
 export const notificationsMock = { list, markAsRead, markAllAsRead };

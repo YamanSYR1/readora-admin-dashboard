@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/**
- * Runs an async function and tracks { data, loading, error }.
- * Re-runs when `deps` change or when `reload()` is called.
- * The previous data stays on screen while reloading (no flicker).
- */
+//بحدث حالة الطلب (loading, data, error) وبعيدها مع دالة لإعادة تحميل البيانات
 export function useRequest(requestFn, deps = []) {
   const [state, setState] = useState({ data: null, loading: true, error: null });
   const [tick, setTick] = useState(0);
@@ -27,7 +23,6 @@ export function useRequest(requestFn, deps = []) {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick]);
 
   const reload = useCallback(() => setTick((value) => value + 1), []);

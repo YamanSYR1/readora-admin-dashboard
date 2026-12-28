@@ -1,9 +1,5 @@
-/**
- * In-memory fake database used when VITE_USE_MOCK=true.
- * Data resets every time the page is reloaded.
- */
-
-export const wait = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms));
+// بيانات وهمية للواجهة الأمامية لا يتم حفظها في قاعدة بيانات حقيقية
+export const wait = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const readFileAsDataUrl = (file) =>
   new Promise((resolve, reject) => {
@@ -14,10 +10,19 @@ export const readFileAsDataUrl = (file) =>
   });
 
 export function paginate(rows, page = 1, perPage = 10) {
+  const safePerPage = Math.max(1, Number(perPage) || 10);
   const total = rows.length;
-  const lastPage = Math.max(1, Math.ceil(total / perPage));
-  const start = (page - 1) * perPage;
-  return { items: rows.slice(start, start + perPage), total, page, perPage, lastPage };
+  const lastPage = Math.max(1, Math.ceil(total / safePerPage));
+  const currentPage = Math.min(Math.max(1, Number(page) || 1), lastPage);
+  const start = (currentPage - 1) * safePerPage;
+
+  return {
+    items: rows.slice(start, start + safePerPage),
+    total,
+    page: currentPage,
+    perPage: safePerPage,
+    lastPage,
+  };
 }
 
 const COVER_COLORS = ['#1A6BFF', '#12B76A', '#F79009', '#7A5AF8', '#EE46BC', '#0BA5EC'];
@@ -47,7 +52,7 @@ const bookNames = [
   'Becoming', 'A Brief History of Time', 'Good Economics', 'Charlotte Web', 'Silent Spring',
   'Neuromancer', 'Thinking Fast and Slow', 'The Alchemist', 'Kindred',
 ];
-const authors = ['qweew', 'afds', 'Cal Newport', 'J. R. R. Tolkien', 'Carl Sagan', 'James Clear', 'Roald Dahl', 'Richard Dawkins'];
+const authors = ['Jack', 'Jane', 'Cal Newport', 'J. R. R. Tolkein', 'Carl Sagan', 'James Clear', 'Roald Dahl', 'Richard Dawkins'];
 
 const books = bookNames.map((name, i) => {
   const category = categories[i % categories.length];
@@ -55,7 +60,7 @@ const books = bookNames.map((name, i) => {
     id: i + 1,
     name,
     author: authors[i % authors.length],
-    description: i < 3 ? 'qewqwewq' : `A short description for ${name}.`,
+    description: i < 3 ? 'Best Story' : `A short description for ${name}.`,
     price: 12 + (i % 6) * 3,
     quantity: i === 0 ? 0 : (i * 7) % 31,
     evaluation: Number((3 + (i % 5) * 0.5).toFixed(2)),
@@ -75,37 +80,69 @@ const daysAgoIso = (days, hoursOffset = 0) => {
   return date.toISOString();
 };
 
+const addDaysDate = (isoString, days) => {
+  const date = new Date(isoString);
+  date.setDate(date.getDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
+// قاعدة المشروع: كل طلبية تحتوي على كتاب واحد فقط
 const orders = Array.from({ length: 14 }, (_, i) => {
-  const firstBook = books[i % 10];
-  const secondBook = books[(i + 3) % 10];
+  const book = books[i % 8];
+  const createdAt = daysAgoIso(i * 2, i % 5);
   return {
     id: i + 1,
+    userId: (i % userNames.length) + 1,
     userName: userNames[i % userNames.length],
     orderStatus: orderStatuses[i % orderStatuses.length],
     paymentStatus: i % 3 === 0 ? 'paid' : 'unpaid',
-    totalAmount: 12 * ((i % 4) + 1),
+    totalAmount: book.price,
     address: ['Damascus - Mazzeh', 'Aleppo - Aziziyah', 'Homs - Inshaat', 'Latakia - Center'][i % 4],
     paymentMethod: 'sham_cash',
-    createdAt: daysAgoIso(i * 3, i % 5),
-    items: [
-      { bookId: firstBook.id, quantity: (i % 3) + 1 },
-      ...(i % 2 === 0 ? [{ bookId: secondBook.id, quantity: 1 }] : []),
+    createdAt: createdAt.slice(0, 10),
+    books: [
+      {
+        name: book.name,
+        price: book.price,
+        returnDate: addDaysDate(createdAt, 14),
+      },
     ],
   };
 });
 
 const notifications = orders.slice(0, 6).map((order, index) => ({
-  id: index + 1,
+  id: `4d92abef-bfb9-4eed-b297-d4fa323e6e0${index + 1}`,
   orderId: order.id,
+  userId: order.userId,
   userName: order.userName,
   title: `New order #${order.id}`,
-  message: `${order.userName} submitted a new borrowing order.`,
+  message: 'A new book borrowing request has been submitted.',
   isRead: index >= 3,
   createdAt: daysAgoIso(index === 0 ? 0 : index, index * 2),
 }));
 
+const admin = {
+  id: 1,
+  name: 'Yaman',
+  email: 'yamanghabra8@gmail.com',
+  phone: '0932887769',
+  password: '123456789',
+  role: 'admin',
+};
+
+// حساب غير أدمن لاختبار رسالة رفض الصلاحيات (403) أوفلاين
+const regularUser = {
+  id: 2,
+  name: 'Mouhanad',
+  email: 'user@readora.app',
+  phone: '0932887766',
+  password: '123456789',
+  role: 'user',
+};
+
 export const db = {
-  admin: { id: 1, name: 'Mouhanad', email: 'admin@readora.app', password: '12345678' },
+  admin,
+  accounts: [admin, regularUser],
   categories,
   books,
   orders,

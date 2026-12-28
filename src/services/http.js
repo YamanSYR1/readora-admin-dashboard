@@ -3,14 +3,15 @@ import { tokenStorage } from '@/utils/storage';
 import ApiError from './ApiError';
 
 /**
- * The ONLY place that talks to `fetch`.
- * Authentication (Bearer token) and error parsing are handled here.
- * If your backend uses cookies/sessions instead of tokens, change it here only.
+المكان يلي بيستدعي فيه فيتش وبيعمل ريكويست للباك اند
+- بيبني ال url من ال path و ال params
+- بيضيف الهيدر Authorization اذا في توكن
+- بيعمل بارس لل body من json او نص عادي
+- بيرمي ApiError اذا في خطأ بالباك اند
  */
 
 let unauthorizedHandler = null;
 
-/** AuthContext registers a callback here to be notified when the token expires (HTTP 401). */
 export const setUnauthorizedHandler = (handler) => {
   unauthorizedHandler = handler;
 };
@@ -37,7 +38,6 @@ async function parseBody(response) {
   }
 }
 
-/** Laravel style: { errors: { field: ['msg1', 'msg2'] } }  ->  { field: 'msg1' } */
 function normalizeFieldErrors(errors) {
   if (!errors || typeof errors !== 'object') return {};
   return Object.fromEntries(
@@ -52,7 +52,7 @@ async function request(method, path, { params, body, auth = true } = {}) {
 
   let payload;
   if (body instanceof FormData) {
-    payload = body; // the browser sets the multipart Content-Type by itself
+    payload = body;
   } else if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
     payload = JSON.stringify(body);

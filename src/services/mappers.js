@@ -1,11 +1,8 @@
 import { env } from '@/config/env';
 
-/**
- * Translation layer between the BACKEND shape (snake_case) and the shape used by the UI (camelCase).
- * If your backend names a field differently, fix it here and nothing else needs to change.
- */
+//طبقة ترجمة بتحول البيانات من شكلها الخام من الباك اند لشكلها النهائي اللي بيستخدم بالواجهة الامامية
 
-/** Turns "covers/a.jpg" into "/storage/covers/a.jpg". Absolute URLs and data URLs are untouched. */
+// تحويل مسار الوسائط إلى URL كامل
 export function resolveMediaUrl(path) {
   if (!path) return null;
   if (/^(https?:|data:|blob:)/i.test(path)) return path;
@@ -13,10 +10,10 @@ export function resolveMediaUrl(path) {
 }
 
 /**
- * Accepts the usual Laravel shapes:
- *   [ ... ]                                     (plain array)
- *   { data: [...], meta: { total, ... } }       (API Resource collection)
- *   { data: [...], total, current_page, ... }   (raw paginator)
+ بتحول استجابة الباك اند لشكلها النهائي للواجهة الامامية
+ - response: الاستجابة الخام من الباك اند
+ - mapItem: دالة ترجمة لكل عنصر في القائمة
+ - meta: بيانات وصفية مثل العدد الكلي للصفحات والصفحة الحالية
  */
 export function mapPaginated(response, mapItem) {
   const rows = Array.isArray(response) ? response : (response && (response.data ?? response.items)) || [];
@@ -35,13 +32,14 @@ export function mapList(response, mapItem) {
   return rows.map(mapItem);
 }
 
-/** Single resource: { data: {...} } or {...} */
 export const unwrap = (response) => (response && response.data !== undefined ? response.data : response);
 
 export const mapAdmin = (raw) => ({
   id: raw.id,
   name: raw.name ?? '',
   email: raw.email ?? '',
+  phone: raw.phone ?? '',
+  role: raw.role ?? '',
 });
 
 export const mapCategory = (raw) => ({
@@ -58,94 +56,50 @@ export const mapBook = (raw) => ({
   price: Number(raw.price ?? 0),
   quantity: Number(raw.quantity ?? 0),
   evaluation: Number(raw.evaluation ?? 0),
-  imageUrl: resolveMediaUrl(raw.image_url ?? raw.image),
+  imageUrl: resolveMediaUrl(raw.image_url || raw.image),
   categoryId: raw.category_id ?? (raw.category && raw.category.id) ?? null,
-  categoryName: (raw.category && raw.category.name) ?? raw.category_name ?? '',
+  categoryName:
+    (typeof raw.category === 'string' ? raw.category : raw.category?.name) ||
+    raw.category_name ||
+    '',
 });
 
 export const mapOrder = (raw) => ({
-  id: raw.id,
-  userId: raw.user_id ?? (raw.user && typeof raw.user === 'object' ? raw.user.id : null) ?? null,
-  userName: (raw.user && (raw.user.name ?? raw.user)) ?? raw.user_name ?? '',
-  orderStatus: raw.order_status ?? '',
+  id: raw.id ?? null,
+  userId: raw.user_id ?? raw.user?.id ?? null,
+  userName: raw['user name'] || raw['user Name'] || raw.user_name || raw.user?.name || '',
+  orderStatus: raw['order status'] || raw.order_status || '',
   paymentStatus: raw.payment_status ?? '',
-  totalAmount: Number(raw.total_amount ?? 0),
-  address: raw.address ?? '',
+  totalAmount: Number(raw['total Amount'] ?? raw.total_amount ?? 0),
   paymentMethod: raw.payment_method ?? '',
-  createdAt: raw.created_at ?? raw.createdAt ?? '',
+  address: raw.address ?? '',
+  billingAddress: raw.billing_address ?? '',
+  createdAt: raw.created_at ?? null,
+  books: Array.isArray(raw.books)
+    ? raw.books.map((book) => ({
+        name: book.name ?? '',
+        price: Number(book.price ?? 0),
+        returnDate: book['return date'] ?? book.return_date ?? null,
+      }))
+    : [],
 });
 
 export const mapNotification = (raw) => {
-  const payload = raw.data && typeof raw.data === 'object' ? raw.data : raw;
-  const orderId = payload.order_id ?? payload.orderId ?? raw.order_id ?? raw.orderId ?? null;
-  const userName = payload.user_name ?? payload.userName ?? raw.user_name ?? raw.userName ?? '';
-  const isRead =
-    raw.is_read !== undefined
-      ? Boolean(raw.is_read)
-      : raw.isRead !== undefined
-        ? Boolean(raw.isRead)
-        : Boolean(raw.read_at);
+  const orderId = raw?.order_id ?? null;
 
   return {
-    id: raw.id,
+    id: raw?.id ?? '',
     orderId,
-    userName,
-    title: payload.title ?? raw.title ?? (orderId ? `New order #${orderId}` : 'New borrowing order'),
-    message:
-      payload.message ??
-      raw.message ??
-      (userName ? `${userName} placed a new borrowing order.` : 'A new borrowing order has arrived.'),
-    isRead,
-    createdAt: raw.created_at ?? raw.createdAt ?? '',
+    userId: raw?.user_id ?? null,
+    userName: raw?.user_name ?? '',
+    title: orderId != null ? `New order #${orderId}` : 'Notification',
+    message: raw?.message ?? '',
+    isRead: raw?.is_read === true || raw?.is_read === 1 || raw?.is_read === '1',
+    createdAt: raw?.created_at ?? null,
   };
 };
 
-export const mapBorrowedBookReportItem = (raw) => {
-  const book = raw.book && typeof raw.book === 'object' ? raw.book : raw;
-  return {
-    id: book.id ?? raw.book_id ?? raw.id,
-    name: book.name ?? raw.book_name ?? '',
-    categoryName:
-      (book.category && book.category.name) ??
-      (raw.category && raw.category.name) ??
-      raw.category_name ??
-      book.category_name ??
-      '',
-    imageUrl: resolveMediaUrl(book.image_url ?? book.image ?? raw.image_url ?? raw.image),
-    borrowedCount: Number(
-      raw.borrowed_count ?? raw.borrowedCount ?? raw.total_borrowed ?? raw.copies_borrowed ?? raw.quantity ?? 0,
-    ),
-  };
-};
-
-export function mapBorrowedBooksReport(response) {
-  const body = response && response.data && !Array.isArray(response.data) ? response.data : response;
-  const rows = Array.isArray(body)
-    ? body
-    : (body && (body.books ?? body.items ?? body.data)) || [];
-  const items = rows.map(mapBorrowedBookReportItem);
-  const totalBorrowed = Number(
-    (body && !Array.isArray(body) && (body.total_borrowed ?? body.totalBorrowed ?? body.total)) ??
-    items.reduce((sum, item) => sum + item.borrowedCount, 0),
-  );
-
-  return { totalBorrowed, items };
-}
-
-export function mapOrdersReport(response) {
-  const body = response && response.data && !Array.isArray(response.data) ? response.data : response;
-  const rows = Array.isArray(body)
-    ? body
-    : (body && (body.orders ?? body.items ?? body.data)) || [];
-  const items = rows.map(mapOrder);
-  const totalOrders = Number(
-    (body && !Array.isArray(body) && (body.total_orders ?? body.totalOrders ?? body.total)) ?? items.length,
-  );
-
-  return { totalOrders, items };
-}
-
-/** UI book values -> multipart body expected by the backend. */
+//التحويل من نموذج الكتاب لل FormData لإرسالها للباك اند
 export function toBookFormData(values) {
   const form = new FormData();
   form.append('name', values.name.trim());

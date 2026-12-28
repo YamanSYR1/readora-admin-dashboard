@@ -20,5 +20,5 @@ export const BOOK_SEARCH_FIELDS = [
   { value: 'id', label: 'ID' },
 ];
 
-// Search fields that accept only numbers (the search box filters out letters for them)
+// الفيلدس يلي ما بتاخد غير ارقام
 export const NUMERIC_SEARCH_FIELDS = ['quantity', 'price', 'id'];

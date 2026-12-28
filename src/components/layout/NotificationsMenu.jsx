@@ -61,11 +61,9 @@ export default function NotificationsMenu() {
   }, [open]);
 
   const handleToggle = () => {
-    setOpen((prev) => {
-      const next = !prev;
-      if (next) fetchNotifications({ silent: items.length > 0 });
-      return next;
-    });
+    const next = !open;
+    setOpen(next);
+    if (next) fetchNotifications({ silent: items.length > 0 });
   };
 
   const handleOpenOrder = async (notification) => {

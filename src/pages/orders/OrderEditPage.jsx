@@ -47,7 +47,13 @@ function OrderEditForm({ order }) {
 
   const currentStageIndex = getOrderStatusIndex(order.orderStatus);
   const isFinalStage = currentStageIndex === ORDER_STATUSES.length - 1;
+  const isPaymentLocked = order.paymentStatus === 'paid';
   const hasChanges = paymentStatus !== order.paymentStatus || orderStatus !== order.orderStatus;
+
+  const paymentStatusOptions = PAYMENT_STATUSES.map((status) => ({
+    ...status,
+    disabled: isPaymentLocked && status.value === 'unpaid',
+  }));
 
   // RULE: the order status can only move forward. Earlier stages are disabled.
   const orderStatusOptions = ORDER_STATUSES.map((status, index) => ({
@@ -81,9 +87,15 @@ function OrderEditForm({ order }) {
           legend="Payment status"
           required
           value={paymentStatus}
-          options={PAYMENT_STATUSES}
+          options={paymentStatusOptions}
           error={errors.paymentStatus}
+          hint={
+            isPaymentLocked
+              ? 'This order is already paid, so payment status can no longer be changed back to unpaid.'
+              : undefined
+          }
           onChange={(value) => {
+            if (isPaymentLocked && value === 'unpaid') return;
             setPaymentStatus(value);
             setErrors((current) => ({ ...current, paymentStatus: undefined }));
           }}

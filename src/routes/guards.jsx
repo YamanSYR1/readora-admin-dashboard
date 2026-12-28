@@ -11,7 +11,7 @@ function FullScreenLoader() {
   );
 }
 
-/** Only logged-in admins can see the pages inside. Others are sent to /login. */
+// بس الادمن المسجل الدخول بيقدر يصل للصفحات يلي تحت الحارس، أما الزائر بيتحول لصفحة تسجيل الدخول
 export function ProtectedRoute() {
   const { status } = useAuth();
   const location = useLocation();
@@ -21,7 +21,7 @@ export function ProtectedRoute() {
   return <Outlet />;
 }
 
-/** The login page is only for visitors; a logged-in admin is sent to the dashboard. */
+// بس الزائر بيقدر يصل لصفحة تسجيل الدخول، أما الادمن المسجل الدخول بيتحول لصفحة لوحة التحكم
 export function GuestRoute() {
   const { status } = useAuth();
 

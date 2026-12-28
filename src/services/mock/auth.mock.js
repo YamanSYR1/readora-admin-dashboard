@@ -2,17 +2,37 @@ import { tokenStorage } from '@/utils/storage';
 import ApiError from '../ApiError';
 import { db, wait } from './db';
 
-const publicAdmin = () => ({ id: db.admin.id, name: db.admin.name, email: db.admin.email });
+const publicAdmin = () => ({
+  id: db.admin.id,
+  name: db.admin.name,
+  email: db.admin.email,
+  phone: db.admin.phone,
+  role: db.admin.role,
+});
 
-async function login({ email, password }) {
-  await wait(500);
-  if (email.trim().toLowerCase() !== db.admin.email || password !== db.admin.password) {
+async function login({ email, login: loginInput, password }) {
+  await wait(400);
+  const identifier = String(email ?? loginInput ?? '').trim().toLowerCase();
+
+  const account = db.accounts.find(
+    (item) => item.email.toLowerCase() === identifier || item.phone === identifier,
+  );
+
+  if (!account || password !== account.password) {
     throw new ApiError({
-      message: 'Invalid email or password',
-      status: 422,
-      fieldErrors: { email: 'Invalid email or password', password: 'Invalid email or password' },
+      message: 'Invalid email/phone number or password',
+      status: 401,
     });
   }
+
+  if (String(account.role ?? '').trim().toLowerCase() !== 'admin') {
+    tokenStorage.clear();
+    throw new ApiError({
+      message: 'Access denied, admin access only.',
+      status: 403,
+    });
+  }
+
   tokenStorage.set('mock-token');
   return { user: publicAdmin() };
 }
@@ -24,7 +44,9 @@ async function logout() {
 
 async function me() {
   await wait(200);
-  if (!tokenStorage.get()) throw new ApiError({ message: 'Unauthenticated.', status: 401 });
+  if (!tokenStorage.get()) {
+    throw new ApiError({ message: 'Unauthenticated.', status: 401 });
+  }
   return publicAdmin();
 }
 

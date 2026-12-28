@@ -3,11 +3,13 @@ import { db, wait } from './db';
 
 const withCount = (category) => ({
   ...category,
-  booksCount: db.books.filter((book) => book.categoryId === category.id).length,
+  booksCount: db.books.filter((book) => String(book.categoryId) === String(category.id)).length,
 });
 
 const nameTaken = (name, ignoreId) =>
-  db.categories.some((c) => c.id !== ignoreId && c.name.toLowerCase() === name.trim().toLowerCase());
+  db.categories.some(
+    (c) => String(c.id) !== String(ignoreId) && c.name.toLowerCase() === name.trim().toLowerCase(),
+  );
 
 const duplicateError = () =>
   new ApiError({
@@ -17,36 +19,39 @@ const duplicateError = () =>
   });
 
 async function list() {
-  await wait(250);
+  await wait(200);
   return db.categories.map(withCount);
 }
 
-async function create({ name }) {
-  await wait(400);
+async function create(values) {
+  await wait(300);
+  const name = typeof values === 'string' ? values.trim() : String(values?.name ?? '').trim();
   if (nameTaken(name)) throw duplicateError();
-  const category = { id: db.nextCategoryId++, name: name.trim() };
+
+  const category = { id: db.nextCategoryId++, name };
   db.categories.push(category);
   return withCount(category);
 }
 
-async function update(id, { name }) {
-  await wait(400);
-  const category = db.categories.find((item) => item.id === id);
+async function update(id, values) {
+  await wait(300);
+  const name = typeof values === 'string' ? values.trim() : String(values?.name ?? '').trim();
+  const category = db.categories.find((item) => String(item.id) === String(id));
   if (!category) throw new ApiError({ message: 'Category not found.', status: 404 });
   if (nameTaken(name, id)) throw duplicateError();
-  category.name = name.trim();
-  // keep the denormalised name on books in sync
+
+  category.name = name;
   db.books.forEach((book) => {
-    if (book.categoryId === id) book.categoryName = category.name;
+    if (String(book.categoryId) === String(id)) book.categoryName = category.name;
   });
   return withCount(category);
 }
 
 async function remove(id) {
-  await wait(400);
-  const index = db.categories.findIndex((item) => item.id === id);
+  await wait(300);
+  const index = db.categories.findIndex((item) => String(item.id) === String(id));
   if (index === -1) throw new ApiError({ message: 'Category not found.', status: 404 });
-  if (db.books.some((book) => book.categoryId === id)) {
+  if (db.books.some((book) => String(book.categoryId) === String(id))) {
     throw new ApiError({
       message: 'This category still has books. Move or delete them first.',
       status: 409,

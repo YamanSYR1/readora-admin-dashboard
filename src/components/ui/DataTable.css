@@ -47,15 +47,6 @@
   font-weight: 600;
 }
 
-.table__ellipsis {
-  display: block;
-  max-width: 150px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--color-text-soft);
-}
-
 .skeleton {
   display: block;
   height: 14px;
@@ -70,6 +61,7 @@
   from {
     background-position: 200% 0;
   }
+
   to {
     background-position: -200% 0;
   }

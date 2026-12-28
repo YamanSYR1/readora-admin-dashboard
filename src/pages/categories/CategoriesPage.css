@@ -1,9 +1,54 @@
-.categories-card{overflow:hidden;border:1px solid #e8edf5;box-shadow:0 8px 26px rgba(16,24,40,.035)}
-.categories-card .table th{padding:16px 20px;background:#f8faff;color:#667085;font-size:11px;text-transform:uppercase;letter-spacing:.055em}
-.categories-card .table td{padding:18px 20px}
-.categories-card .table tbody tr{transition:background .16s ease}
-.categories-card .table tbody tr:hover td{background:#f8faff}
-.categories-card .table__strong{display:inline-flex;align-items:center;gap:10px;font-size:14px}
-.categories-card .table__strong::before{content:"";width:8px;height:8px;border-radius:50%;background:#7aa7ff;box-shadow:0 0 0 4px #edf3ff}
-.categories-card .row-actions{gap:8px}
-@media(max-width:600px){.categories-card .table td,.categories-card .table th{padding:13px 12px}}
+.categories-card {
+  overflow: hidden;
+  border: 1px solid #e8edf5;
+  box-shadow: 0 8px 26px rgba(16, 24, 40, .035)
+}
+
+.categories-card .table th {
+  padding: 16px 20px;
+  background: #f8faff;
+  color: #667085;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .055em
+}
+
+.categories-card .table td {
+  padding: 18px 20px
+}
+
+.categories-card .table tbody tr {
+  transition: background .16s ease
+}
+
+.categories-card .table tbody tr:hover td {
+  background: #f8faff
+}
+
+.categories-card .table__strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px
+}
+
+.categories-card .table__strong::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #7aa7ff;
+  box-shadow: 0 0 0 4px #edf3ff
+}
+
+.categories-card .row-actions {
+  gap: 8px
+}
+
+@media(max-width:600px) {
+
+  .categories-card .table td,
+  .categories-card .table th {
+    padding: 13px 12px
+  }
+}

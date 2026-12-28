@@ -14,7 +14,8 @@
 }
 
 .card:not(.card--padded) {
-  overflow: hidden; /* keeps table corners rounded */
+  overflow: hidden;
+  /* keeps table corners rounded */
 }
 
 .card--padded {
@@ -56,12 +57,6 @@
 
 .toolbar__select {
   flex: 0 0 170px;
-}
-
-.toolbar__hint {
-  width: 100%;
-  font-size: 12px;
-  color: var(--color-text-muted);
 }
 
 /* Two column form, one column on small screens */

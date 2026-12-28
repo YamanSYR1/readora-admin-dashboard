@@ -9,14 +9,44 @@ async function me() {
 }
 
 async function login({ email, password }) {
-  const response = await http.post(ENDPOINTS.auth.login, { body: { email, password }, auth: false });
+  const response = await http.post(ENDPOINTS.auth.login, {
+    body: { login: email.trim(), password },
+    auth: false,
+  });
 
-  const token = response && (response.token ?? response.access_token ?? (response.data && response.data.token));
-  if (!token) throw new ApiError({ message: 'Unexpected response from the server.', status: 500 });
-  tokenStorage.set(token);
+  const token =
+    response && (response.token ?? response.access_token ?? (response.data && response.data.token));
+  if (!token) {
+    throw new ApiError({ message: 'Unexpected response from the server.', status: 500 });
+  }
 
   const rawUser = response.user ?? (response.data && response.data.user);
-  return { user: rawUser ? mapAdmin(rawUser) : await me() };
+
+  if (rawUser) {
+    const role = String(rawUser.role ?? '').trim().toLowerCase();
+    if (role !== 'admin') {
+      tokenStorage.clear();
+      throw new ApiError({
+        message: 'Access denied, admin access only.',
+        status: 403,
+      });
+    }
+
+    tokenStorage.set(token);
+    return { user: mapAdmin(rawUser) };
+  }
+
+  tokenStorage.set(token);
+  const user = await me();
+  if (String(user?.role ?? '').trim().toLowerCase() !== 'admin') {
+    tokenStorage.clear();
+    throw new ApiError({
+      message: 'Access denied. Only administrator accounts can sign in.',
+      status: 403,
+    });
+  }
+
+  return { user };
 }
 
 async function logout() {
@@ -28,7 +58,9 @@ async function logout() {
 }
 
 async function updateProfile({ name, email }) {
-  const response = await http.put(ENDPOINTS.auth.profile, { body: { name: name.trim(), email: email.trim() } });
+  const response = await http.put(ENDPOINTS.auth.profile, {
+    body: { name: name.trim(), email: email.trim() },
+  });
   return mapAdmin(unwrap(response));
 }
 

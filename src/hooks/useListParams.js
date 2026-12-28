@@ -1,15 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-/**
- * Keeps list filters (page, search, ...) in the URL so a refresh or the back button restores them.
- *
- *   const [params, setParams] = useListParams({ page: 1, search: '' });
- *   setParams({ search: 'dune', page: 1 });
- *
- * `defaults` MUST be a constant defined outside the component.
- * Values equal to their default are removed from the URL to keep it clean.
- */
+//بيحفظ ويسترجع قيم الباراميترز من رابط الصفحة (URL) مع توفير دالة لتحديثها
 export function useListParams(defaults) {
   const [searchParams, setSearchParams] = useSearchParams();
 

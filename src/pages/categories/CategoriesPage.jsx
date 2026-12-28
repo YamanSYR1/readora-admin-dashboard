@@ -2,7 +2,6 @@ import { useState } from 'react';
 import CategoryFormModal from '@/components/categories/CategoryFormModal';
 import PageHeader from '@/components/layout/PageHeader';
 import Button from '@/components/ui/Button';
-import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import DataTable from '@/components/ui/DataTable';
 import Icon from '@/components/ui/Icon';
 import { useToast } from '@/context/ToastContext';
@@ -16,74 +15,26 @@ export default function CategoriesPage() {
   const toast = useToast();
   const categories = useRequest(() => categoriesService.list(), []);
 
-  // formTarget: undefined = closed | null = creating | object = editing
-  const [formTarget, setFormTarget] = useState(undefined);
-  const [categoryToDelete, setCategoryToDelete] = useState(null);
-  const [deleting, setDeleting] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
 
   const handleSave = async (values) => {
-    if (formTarget) {
-      await categoriesService.update(formTarget.id, values);
-      toast.success('Category updated');
-    } else {
-      await categoriesService.create(values);
-      toast.success('Category created');
-    }
-    setFormTarget(undefined);
+    await categoriesService.create(values);
+    toast.success('Category created');
+    setFormOpen(false);
     categories.reload();
-  };
-
-  const handleDelete = async () => {
-    setDeleting(true);
-    try {
-      await categoriesService.remove(categoryToDelete.id);
-      toast.success(`"${categoryToDelete.name}" was deleted`);
-      setCategoryToDelete(null);
-      categories.reload();
-    } catch (error) {
-      // e.g. the backend refuses to delete a category that still has books
-      toast.error(error.message);
-      setCategoryToDelete(null);
-    } finally {
-      setDeleting(false);
-    }
   };
 
   const columns = [
     { key: 'id', header: 'ID', width: 90, render: (category) => `#${category.id}` },
-    { key: 'name', header: 'Name', render: (category) => <span className="table__strong">{category.name}</span> },
+    {
+      key: 'name',
+      header: 'Name',
+      render: (category) => <span className="table__strong">{category.name}</span>,
+    },
     {
       key: 'booksCount',
       header: 'Books',
-      render: (category) => (category.booksCount === null ? '—' : category.booksCount),
-    },
-    {
-      key: 'actions',
-      header: '',
-      align: 'right',
-      className: 'table__cell--sticky',
-      render: (category) => (
-        <span className="row-actions">
-          <Button
-            variant="ghost"
-            size="sm"
-            leftIcon={<Icon name="edit" size={16} />}
-            onClick={() => setFormTarget(category)}
-            aria-label={`Edit ${category.name}`}
-          >
-            Edit
-          </Button>
-          <Button
-            variant="danger-ghost"
-            size="sm"
-            leftIcon={<Icon name="trash" size={16} />}
-            onClick={() => setCategoryToDelete(category)}
-            aria-label={`Delete ${category.name}`}
-          >
-            Delete
-          </Button>
-        </span>
-      ),
+      render: (category) => (category.booksCount == null ? '—' : category.booksCount),
     },
   ];
 
@@ -94,7 +45,7 @@ export default function CategoriesPage() {
         subtitle="Organize the books into categories."
         breadcrumbs={[{ label: 'Categories' }]}
         actions={
-          <Button leftIcon={<Icon name="plus" size={18} />} onClick={() => setFormTarget(null)}>
+          <Button leftIcon={<Icon name="plus" size={18} />} onClick={() => setFormOpen(true)}>
             New category
           </Button>
         }
@@ -110,7 +61,7 @@ export default function CategoriesPage() {
           emptyTitle="No categories yet"
           emptyDescription="Create a category, then assign books to it."
           emptyAction={
-            <Button size="sm" onClick={() => setFormTarget(null)}>
+            <Button size="sm" onClick={() => setFormOpen(true)}>
               Add a category
             </Button>
           }
@@ -118,24 +69,9 @@ export default function CategoriesPage() {
       </section>
 
       <CategoryFormModal
-        open={formTarget !== undefined}
-        category={formTarget || null}
-        onClose={() => setFormTarget(undefined)}
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
         onSubmit={handleSave}
-      />
-
-      <ConfirmDialog
-        open={Boolean(categoryToDelete)}
-        title="Delete this category?"
-        message={
-          categoryToDelete
-            ? `"${categoryToDelete.name}" will be permanently removed. A category that still contains books may not be deletable.`
-            : ''
-        }
-        confirmLabel="Delete category"
-        loading={deleting}
-        onConfirm={handleDelete}
-        onCancel={() => setCategoryToDelete(null)}
       />
     </div>
   );

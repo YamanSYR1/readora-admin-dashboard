@@ -4,7 +4,6 @@ import Button from '@/components/ui/Button';
 import Field from '@/components/ui/Field';
 import Logo from '@/components/ui/Logo';
 import PasswordInput from '@/components/ui/PasswordInput';
-import Icon from '@/components/ui/Icon';
 import TextInput from '@/components/ui/TextInput';
 import { ROUTES } from '@/constants/routes';
 import { useAuth } from '@/context/AuthContext';
@@ -24,17 +23,17 @@ export default function LoginPage() {
   const [touched, setTouched] = useState({ email: false, password: false });
   const [credentialsError, setCredentialsError] = useState(false);
 
-  const emailFormatError = touched.email && values.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim()) ? 'Invalid email' : undefined;
-  const passwordLengthError = touched.password && values.password.length > 0 && values.password.length <= 7 ? 'Password must be more than 7 characters' : undefined;
+  const liveErrors = validateLogin(values);
+  const loginFormatError = touched.email && values.email.trim() ? liveErrors.email : undefined;
+  const passwordLengthError = touched.password && values.password ? liveErrors.password : undefined;
 
-  // The submit action remains available for non-empty fields so validation can explain what is wrong.
   const canSubmit = values.email.trim() !== '' && values.password !== '' && !submitting;
 
   const handleChange = (event) => {
     const { name, value } = event.target;
     setValues((current) => ({ ...current, [name]: value }));
     setTouched((current) => ({ ...current, [name]: true }));
-    setErrors((current) => ({ ...current, [name]: undefined }));
+    setErrors((current) => ({ ...current, [name]: undefined, form: undefined }));
     setCredentialsError(false);
   };
 
@@ -53,14 +52,18 @@ export default function LoginPage() {
       navigate(location.state?.from?.pathname ?? ROUTES.dashboard, { replace: true });
     } catch (error) {
       const hasFieldErrors = error.fieldErrors && Object.keys(error.fieldErrors).length > 0;
-      // Wrong credentials without field details are shown under the password field (like the Figma error screen)
-      if (error.status === 401 || error.status === 422) {
+
+      if (error.status === 403) {
+        setErrors({
+          form: 'Access denied, admin access only.',
+        });
+      } else if (error.status === 401 || error.status === 422) {
         setErrors({});
         setCredentialsError(true);
       } else if (hasFieldErrors) {
         setErrors(error.fieldErrors);
       } else {
-        setErrors({ form: error.message });
+        setErrors({ form: error.message || 'Unable to sign in right now. Please try again.' });
       }
     } finally {
       setSubmitting(false);
@@ -69,12 +72,7 @@ export default function LoginPage() {
 
   return (
     <div className="login">
-      <aside
-        className="login__cover"
-        aria-label="Readora library"
-        onContextMenu={(event) => { if (event.target === event.currentTarget) event.preventDefault(); }}
-        onDragStart={(event) => event.preventDefault()}
-      >
+      <aside className="login__cover" aria-label="Readora library">
         <div className="login__cover-overlay">
           <p className="login__cover-text">Manage your library books and orders easily and quickly.</p>
         </div>
@@ -89,17 +87,21 @@ export default function LoginPage() {
             <p className="login__subtitle">Sign in to your admin account to manage the library.</p>
           </div>
 
-          <Field label="Email" htmlFor="login-email" error={errors.email || emailFormatError}>
+          <Field
+            label="Email or Phone number"
+            htmlFor="login-email"
+            error={errors.email || loginFormatError}
+          >
             <TextInput
               id="login-email"
               name="email"
-              type="email"
+              type="text"
               autoComplete="username"
               leftIcon="mail"
-              placeholder="youremail@mail.com"
+              placeholder="youremail@mail.com or 09XXXXXXXX"
               value={values.email}
               onChange={handleChange}
-              error={Boolean(errors.email || emailFormatError || credentialsError)}
+              error={Boolean(errors.email || loginFormatError || credentialsError)}
               autoFocus
             />
           </Field>
@@ -107,7 +109,11 @@ export default function LoginPage() {
           <Field
             label="Password"
             htmlFor="login-password"
-            error={errors.password || passwordLengthError || (credentialsError ? 'Invalid email or password' : undefined)}
+            error={
+              errors.password ||
+              passwordLengthError ||
+              (credentialsError ? 'Invalid email/phone number or password' : undefined)
+            }
           >
             <PasswordInput
               id="login-password"
@@ -124,7 +130,11 @@ export default function LoginPage() {
             Sign in
           </Button>
 
-          {errors.form && <p className="login__form-error" role="alert">{errors.form}</p>}
+          {errors.form && (
+            <p className="login__form-error" role="alert">
+              {errors.form}
+            </p>
+          )}
         </form>
       </main>
     </div>

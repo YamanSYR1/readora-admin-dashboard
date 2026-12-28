@@ -1,3 +1,4 @@
+//ربط مع الباك مستقبلا
 import { env } from '@/config/env';
 import { authApi } from './api/auth.api';
 import { booksApi } from './api/books.api';
@@ -12,11 +13,7 @@ import { notificationsMock } from './mock/notifications.mock';
 import { ordersMock } from './mock/orders.mock';
 import { reportsMock } from './mock/reports.mock';
 
-/**
- * The rest of the app imports ONLY from here.
- * Real backend or fake data is decided by VITE_USE_MOCK in the .env file.
- * Both implementations expose exactly the same functions and return the same shapes.
- */
+//ربط ببيانات وهمية حاليا وبحذفه بعد الربط مع الباك
 export const authService = env.useMock ? authMock : authApi;
 export const booksService = env.useMock ? booksMock : booksApi;
 export const categoriesService = env.useMock ? categoriesMock : categoriesApi;

@@ -1,9 +1,8 @@
 import { humanize } from '@/utils/format';
 
 /**
- * The ORDER of this array matters: it is the lifecycle of an order.
- * An order can only move forward (preparation -> sent -> recipient), never backwards.
- * `value` must match what your backend returns.
+ * الاوردر مابروح الا باتجاه واحد من التحضير للارسال للاستلام
+ * القيم لازم تساوي الباك اند بالضبط مشان يشتغلوا مع بعض
  */
 export const ORDER_STATUSES = [
   { value: 'preparation', label: 'Preparation', tone: 'warning', description: 'The order is being prepared' },

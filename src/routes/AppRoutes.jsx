@@ -11,8 +11,8 @@ import CategoriesPage from '@/pages/categories/CategoriesPage';
 import OrdersListPage from '@/pages/orders/OrdersListPage';
 import OrderEditPage from '@/pages/orders/OrderEditPage';
 import BorrowersPage from '@/pages/BorrowersPage';
-import { GuestRoute, ProtectedRoute } from './guards';
 import ReportsPage from '@/pages/reports/ReportsPage';
+import { GuestRoute, ProtectedRoute } from './guards';
 
 export default function AppRoutes() {
   return (
@@ -32,16 +32,12 @@ export default function AppRoutes() {
           <Route path="categories" element={<CategoriesPage />} />
 
           <Route path="orders" element={<OrdersListPage />} />
-          <Route path="borrowers" element={<BorrowersPage />} />
           <Route path="orders/:id/edit" element={<OrderEditPage />} />
+          <Route path="borrowers" element={<BorrowersPage />} />
 
+          <Route path="reports" element={<ReportsPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="*" element={<NotFoundPage />} />
-
-          <Route path="orders" element={<OrdersListPage />} />
-          <Route path="borrowers" element={<BorrowersPage />} />
-          <Route path="orders/:id/edit" element={<OrderEditPage />} />
-          <Route path="reports" element={<ReportsPage />} />
         </Route>
       </Route>
     </Routes>

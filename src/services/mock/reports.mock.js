@@ -1,55 +1,74 @@
 import { db, wait } from './db';
 
-function isWithinRange(isoDate, from, to) {
-  if (!isoDate) return true;
-  const datePart = String(isoDate).slice(0, 10);
-  if (from && datePart < from) return false;
-  if (to && datePart > to) return false;
-  return true;
+function normalizeDate(value) {
+  return value ? String(value).slice(0, 10) : '';
 }
 
-async function borrowedBooks({ from = '', to = '' } = {}) {
-  await wait(220);
+function getOrdersInRange({ from, to } = {}) {
+  const fromDate = normalizeDate(from);
+  const toDate = normalizeDate(to);
 
-  const matchingOrders = db.orders.filter((order) => isWithinRange(order.createdAt, from, to));
-  const countsByBookId = new Map();
-
-  matchingOrders.forEach((order) => {
-    (order.items || []).forEach(({ bookId, quantity }) => {
-      const qty = Number(quantity) || 0;
-      if (qty <= 0) return;
-      countsByBookId.set(bookId, (countsByBookId.get(bookId) || 0) + qty);
-    });
-  });
-
-  const items = [...countsByBookId.entries()]
-    .map(([bookId, borrowedCount]) => {
-      const book = db.books.find((entry) => entry.id === bookId);
-      if (!book) return null;
-      return {
-        id: book.id,
-        name: book.name,
-        categoryName: book.categoryName,
-        imageUrl: book.imageUrl,
-        borrowedCount,
-      };
+  return db.orders
+    .map((order) => ({
+      ...order,
+      books: (order.books || []).map((book) => ({ ...book })),
+    }))
+    .filter((order) => {
+      const orderDate = normalizeDate(order.createdAt);
+      if (!orderDate) return false;
+      if (fromDate && orderDate < fromDate) return false;
+      if (toDate && orderDate > toDate) return false;
+      return true;
     })
-    .filter(Boolean)
-    .sort((a, b) => b.borrowedCount - a.borrowedCount || a.name.localeCompare(b.name));
+    .sort((a, b) => {
+      const dateCompare = normalizeDate(b.createdAt).localeCompare(normalizeDate(a.createdAt));
+      if (dateCompare !== 0) return dateCompare;
+      return Number(b.id ?? 0) - Number(a.id ?? 0);
+    });
+}
 
-  const totalBorrowed = items.reduce((sum, item) => sum + item.borrowedCount, 0);
+async function borrowedBooks({ from, to } = {}) {
+  await wait(250);
+  const filteredOrders = getOrdersInRange({ from, to });
+  const booksByName = new Map(
+    db.books.map((book) => [book.name.trim().toLowerCase(), book]),
+  );
+
+  const grouped = new Map();
+  let totalBorrowed = 0;
+
+  for (const order of filteredOrders) {
+    for (const book of order.books || []) {
+      const rawName = String(book?.name ?? '').trim() || 'Unknown book';
+      const key = rawName.toLowerCase();
+      totalBorrowed += 1;
+
+      const existing = grouped.get(key);
+      if (existing) {
+        existing.borrowedCount += 1;
+      } else {
+        const matched = booksByName.get(key);
+        grouped.set(key, {
+          id: matched?.id ?? key,
+          name: matched?.name || rawName,
+          imageUrl: matched?.imageUrl ?? null,
+          categoryName: matched?.categoryName ?? '',
+          borrowedCount: 1,
+        });
+      }
+    }
+  }
+
+  const items = [...grouped.values()].sort(
+    (a, b) => b.borrowedCount - a.borrowedCount || a.name.localeCompare(b.name),
+  );
 
   return { totalBorrowed, items };
 }
 
-async function orders({ from = '', to = '' } = {}) {
-  await wait(220);
-
-  const items = db.orders
-    .filter((order) => isWithinRange(order.createdAt, from, to))
-    .map((order) => ({ ...order }))
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-
+async function orders({ from, to } = {}) {
+  await wait(250);
+  const items = getOrdersInRange({ from, to });
   return { totalOrders: items.length, items };
 }
 
