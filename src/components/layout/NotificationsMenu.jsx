@@ -8,9 +8,9 @@ import { cx } from '@/utils/classNames';
 import { formatRelativeTime } from '@/utils/format';
 import './NotificationsMenu.css';
 
-const POLL_INTERVAL_MS = 30000;
+const POLL_INTERVAL_MS = 5000;
 
-/** Bell icon button next to UserMenu. Lists incoming order notifications and links straight to order edit. */
+// ايقونة الجرس 
 export default function NotificationsMenu() {
   const navigate = useNavigate();
   const containerRef = useRef(null);
@@ -19,9 +19,9 @@ export default function NotificationsMenu() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
+  // حساب عدد التنبيهات الغير مقروءة مشان تطلع بالاحمر
   const unreadCount = items.filter((item) => !item.isRead).length;
-
+  //دالة جلب التنبيهات
   const fetchNotifications = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
     try {
@@ -35,14 +35,14 @@ export default function NotificationsMenu() {
     }
   }, []);
 
-  // Load on mount and poll periodically for new orders
+  // جلب التنبيهات كل فترة محددة
   useEffect(() => {
     fetchNotifications();
     const timer = setInterval(() => fetchNotifications({ silent: true }), POLL_INTERVAL_MS);
     return () => clearInterval(timer);
   }, [fetchNotifications]);
 
-  // Close on outside click or ESC
+  // بسكر لما تكبس برا الصندوق
   useEffect(() => {
     if (!open) return undefined;
 
@@ -65,7 +65,7 @@ export default function NotificationsMenu() {
     setOpen(next);
     if (next) fetchNotifications({ silent: items.length > 0 });
   };
-
+  //لما تكبس على اوردر بعملو كمقروء وبفتح الاوردر
   const handleOpenOrder = async (notification) => {
     if (!notification.isRead) {
       setItems((current) =>
@@ -80,7 +80,7 @@ export default function NotificationsMenu() {
       navigate(ROUTES.orders);
     }
   };
-
+  //تعليم كل التنبيهات مقروءة
   const handleMarkAllRead = async () => {
     setItems((current) => current.map((entry) => ({ ...entry, isRead: true })));
     try {
@@ -89,7 +89,16 @@ export default function NotificationsMenu() {
       fetchNotifications({ silent: true });
     }
   };
-
+  //حذف كل التنبيهات
+  const handleClearAll = async () => {
+    const ids = items.map((entry) => entry.id);
+    setItems([]);
+    try {
+      await notificationsService.clearAll(ids);
+    } catch {
+      fetchNotifications({ silent: true });
+    }
+  };
   return (
     <div className="notifications-menu" ref={containerRef}>
       <button
@@ -117,10 +126,17 @@ export default function NotificationsMenu() {
                 {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
               </p>
             </div>
-            {unreadCount > 0 && (
-              <button type="button" className="notifications-menu__mark-all" onClick={handleMarkAllRead}>
-                Mark all read
-              </button>
+            {items.length > 0 && (
+              <div className="notifications-menu__actions">
+                {unreadCount > 0 && (
+                  <button type="button" className="notifications-menu__mark-all" onClick={handleMarkAllRead}>
+                    Mark all read
+                  </button>
+                )}
+                <button type="button" className="notifications-menu__clear" onClick={handleClearAll}>
+                  Clear all
+                </button>
+              </div>
             )}
           </div>
 

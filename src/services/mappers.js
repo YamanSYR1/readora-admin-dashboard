@@ -14,11 +14,6 @@ export function mapPaginated(response, mapItem) {
   return { items: rows.map(mapItem), total, page, perPage, lastPage };
 }
 
-export function mapList(response, mapItem) {
-  const rows = Array.isArray(response) ? response : (response && (response.data ?? response.items)) || [];
-  return rows.map(mapItem);
-}
-
 export const unwrap = (response) => (response && response.data !== undefined ? response.data : response);
 
 //بيانات الادمن
@@ -29,12 +24,6 @@ export const mapAdmin = (raw) => ({
   phone: raw?.phone ?? '',
   dateOfBirth: raw?.date_of_birth ?? raw?.dateOfBirth ?? '',
   role: raw?.role ?? '',
-});
-
-export const mapCategory = (raw) => ({
-  id: raw.id,
-  name: raw.name ?? '',
-  booksCount: raw.books_count ?? raw.booksCount ?? null,
 });
 
 export const mapBook = (raw) => ({

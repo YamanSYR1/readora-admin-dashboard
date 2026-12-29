@@ -27,7 +27,7 @@ const EMPTY_VALUES = {
 };
 const FORM_KEYS = [...Object.keys(EMPTY_VALUES), 'image'];
 
-/** Converts a book coming from the API into the string values the form inputs use. */
+//بحول المعرفات الجاية من السيرفر لنصوص جاهزة
 export function bookToFormValues(book) {
   return {
     name: book.name,
@@ -40,13 +40,7 @@ export function bookToFormValues(book) {
   };
 }
 
-/**
- * Shared by the "Create book" and "Edit book" pages.
- *  - initialValues: form values (edit) or nothing (create)
- *  - existingImageUrl: current image of the book (edit)
- *  - onSubmit(payload, { another }): must return a promise; throw to show an error
- *  - allowCreateAnother: shows the "Create & create another" button
- */
+//نظام مشترك بصفحة الكتاب وتعديل كتاب
 export default function BookForm({
   initialValues = EMPTY_VALUES,
   existingImageUrl = null,
@@ -61,7 +55,7 @@ export default function BookForm({
   const [imageFile, setImageFile] = useState(null);
   const [removeImage, setRemoveImage] = useState(false);
   const [errors, setErrors] = useState({});
-  const [submitting, setSubmitting] = useState(null); // null | 'default' | 'another'
+  const [submitting, setSubmitting] = useState(null);
 
   const clearError = (name) => setErrors((current) => ({ ...current, [name]: undefined }));
 
@@ -70,7 +64,7 @@ export default function BookForm({
     clearError(name);
   };
 
-  // Each input type filters what can be typed, so invalid characters never enter the field.
+  // فلاتر البحث
   const handleText = (event) => setValue(event.target.name, event.target.value);
   const handleQuantity = (event) => setValue('quantity', digitsOnly(event.target.value));
   const handleDecimal = (event) => setValue(event.target.name, decimalOnly(event.target.value, 2));
@@ -196,7 +190,7 @@ export default function BookForm({
           htmlFor="book-category"
           required
           error={errors.categoryId}
-          hint={hasNoCategories ? undefined : 'Categories are loaded from the server'}
+          hint={hasNoCategories ? undefined : 'Choose category'}
         >
           <Select
             id="book-category"
@@ -219,7 +213,7 @@ export default function BookForm({
           htmlFor="book-evaluation"
           required
           error={errors.evaluation}
-          hint={`A number from ${BOOK_LIMITS.evaluationMin} to ${BOOK_LIMITS.evaluationMax}`}
+          hint={`from ${BOOK_LIMITS.evaluationMin} to ${BOOK_LIMITS.evaluationMax}`}
         >
           <TextInput
             id="book-evaluation"
@@ -232,7 +226,7 @@ export default function BookForm({
           />
         </Field>
 
-        <Field label="Image" htmlFor="book-image" error={errors.image} hint="Optional">
+        <Field label="Image" htmlFor="book-image" error={errors.image} hint="">
           <ImageUpload
             id="book-image"
             file={imageFile}

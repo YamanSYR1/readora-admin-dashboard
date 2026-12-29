@@ -84,7 +84,7 @@ export function validateProfile({ name, phone }) {
     if (isBlank(trimmedPhone)) {
       errors.phone = 'Phone number is required';
     } else if (!PHONE_PATTERN.test(trimmedPhone)) {
-      errors.phone = 'Enter a valid 10-digit phone number starting with 09';
+      errors.phone = 'Enter a valid phone number';
     }
   }
 
@@ -101,7 +101,7 @@ export function validatePassword({ currentPassword, password, passwordConfirmati
   else if (password === currentPassword) errors.password = 'New password must be different from the current one';
 
   if (!passwordConfirmation) errors.passwordConfirmation = 'Please confirm the new password';
-  else if (passwordConfirmation !== password) errors.passwordConfirmation = 'Passwords do not match';
+  else if (passwordConfirmation !== password) errors.passwordConfirmation = 'Password do not match';
   return errors;
 }
 

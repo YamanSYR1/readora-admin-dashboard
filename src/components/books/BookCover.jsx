@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Icon from '@/components/ui/Icon';
 import './BookCover.css';
 
-/** Book image with a graceful fallback when there is no image or it fails to load. */
+//بطلع غلاف الكتاب وبديل ايقونة مع عبارة في حال ما كان في
 export default function BookCover({ src, alt, width = 160 }) {
   const [failed, setFailed] = useState(false);
 

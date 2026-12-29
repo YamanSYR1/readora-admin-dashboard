@@ -1,7 +1,7 @@
-// بخلي الاحرف بس بالفيلد
+// بخلي الارقام بس بالفيلد
 export const digitsOnly = (value) => value.replace(/\D/g, '');
 
-//مابخلي غير ارقام بالفيلد
+//بخلي ارقام عشرية بالفيلد
 export const decimalOnly = (value, maxDecimals = 2) => {
   const cleaned = value.replace(/[^\d.]/g, '');
   const [integer, ...rest] = cleaned.split('.');

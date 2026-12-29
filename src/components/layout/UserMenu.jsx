@@ -6,13 +6,13 @@ import { ROUTES } from '@/constants/routes';
 import { useAuth } from '@/context/AuthContext';
 import './UserMenu.css';
 
-/** Avatar button (top right). Opens a small menu: edit account page + sign out. */
+/*ايقونة الافتار والخيارات لما تكبس عليا*/
 export default function UserMenu() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
 
-  // Close on outside click or ESC
+  // بتسكر لما تكبس برا
   useEffect(() => {
     if (!open) return undefined;
 

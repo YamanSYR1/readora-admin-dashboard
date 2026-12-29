@@ -8,18 +8,8 @@ import { useToast } from '@/context/ToastContext';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useRequest } from '@/hooks/useRequest';
 import { booksService, categoriesService } from '@/services';
+import { getAllPages } from '@/utils/pagination';
 import './CategoriesPage.css';
-
-async function getAllBooks() {
-  const first = await booksService.list({ page: 1, perPage: 100 });
-  const pageSize = first.perPage || 100;
-  const remaining = await Promise.all(
-    Array.from({ length: Math.max(0, first.lastPage - 1) }, (_, index) =>
-      booksService.list({ page: index + 2, perPage: pageSize }),
-    ),
-  );
-  return [...first.items, ...remaining.flatMap((page) => page.items)];
-}
 
 async function loadCategoriesWithCounts() {
   const categories = await categoriesService.list();
@@ -27,7 +17,7 @@ async function loadCategoriesWithCounts() {
   if (!needsCount) return categories;
 
   try {
-    const books = await getAllBooks();
+    const books = await getAllPages(booksService.list);
     const countsById = new Map();
     const countsByName = new Map();
 
@@ -86,8 +76,7 @@ export default function CategoriesPage() {
     <div className="page">
       <PageHeader
         title="Categories"
-        subtitle="Organize the books into categories."
-        breadcrumbs={[{ label: 'Categories' }]}
+        subtitle="Organize books into categories."
         actions={
           <Button leftIcon={<Icon name="plus" size={18} />} onClick={() => setFormOpen(true)}>
             New category

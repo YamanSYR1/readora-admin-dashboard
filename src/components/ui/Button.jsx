@@ -2,14 +2,11 @@ import { cx } from '@/utils/classNames';
 import Spinner from './Spinner';
 import './Button.css';
 
-/** Class names for a button, so a <Link> can look exactly like a <Button>. */
+//بحدد الكلاس يلي بدو يروح عليه الزر
 export const buttonClass = ({ variant = 'primary', size = 'md', fullWidth = false, className } = {}) =>
   cx('btn', `btn--${variant}`, `btn--${size}`, fullWidth && 'btn--full', className);
 
-/**
- * variant: primary | secondary | ghost | danger | danger-ghost
- * size:    md | sm
- */
+//زر وانواعه
 export default function Button({
   variant = 'primary',
   size = 'md',

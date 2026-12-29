@@ -2,10 +2,7 @@ import { cx } from '@/utils/classNames';
 import Icon from './Icon';
 import './form.css';
 
-/**
- * Text input with optional left icon, text prefix (e.g. "$") and right addon.
- * Pass `error` (string) to show the red state used in the Figma error screen.
- */
+//بيدعم ايقونة عاليسار وبادئة متل اشارة الدولار عالسعر وبضيف اشارة تنبيه لما يصير ايرور بالفيلد
 export default function TextInput({
   id,
   leftIcon,

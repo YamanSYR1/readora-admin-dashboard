@@ -31,6 +31,12 @@ function getDefaultRange() {
 }
 
 function DateRangeBar({ from, to, onFromChange, onToChange, invalidRange }) {
+  const blockDatePicker = (event) => {
+    if (event.key === 'F4' || event.key === ' ' || (event.altKey && event.key === 'ArrowDown')) {
+      event.preventDefault();
+    }
+  };
+
   return (
     <div className="reports-filter">
       <label className="reports-date-field">
@@ -44,6 +50,7 @@ function DateRangeBar({ from, to, onFromChange, onToChange, invalidRange }) {
             className="control__input"
             value={from}
             max={to || undefined}
+            onKeyDown={blockDatePicker}
             onChange={(event) => onFromChange(event.target.value)}
           />
         </span>
@@ -60,6 +67,7 @@ function DateRangeBar({ from, to, onFromChange, onToChange, invalidRange }) {
             className="control__input"
             value={to}
             min={from || undefined}
+            onKeyDown={blockDatePicker}
             onChange={(event) => onToChange(event.target.value)}
           />
         </span>
@@ -199,7 +207,6 @@ export default function ReportsPage() {
       <PageHeader
         title="Reports"
         subtitle="Track borrowed books and orders across any date range."
-        breadcrumbs={[{ label: 'Reports' }]}
       />
 
       <div className="reports-tabs" role="tablist" aria-label="Report types">

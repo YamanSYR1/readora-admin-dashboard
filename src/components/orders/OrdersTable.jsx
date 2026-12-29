@@ -6,7 +6,7 @@ import { ROUTES } from '@/constants/routes';
 import { formatCurrency, formatDate, humanize } from '@/utils/format';
 import { OrderStatusBadge, PaymentStatusBadge } from './OrderBadges';
 
-/** Orders table, reused by the Orders page, Reports page and the dashboard ("recent orders"). */
+//جدول الطلبيات
 export default function OrdersTable({
   orders,
   loading,
@@ -17,7 +17,7 @@ export default function OrdersTable({
   compact = false,
   showDate = false,
 }) {
-  const columns = [
+  const columns = [//اعمدة الجدول
     { key: 'id', header: 'ID', width: 80, render: (order) => `#${order.id}` },
     { key: 'userName', header: 'User', render: (order) => <span className="table__strong">{order.userName}</span> },
     ...(showDate
@@ -30,7 +30,7 @@ export default function OrdersTable({
       render: (order) => <PaymentStatusBadge value={order.paymentStatus} />,
     },
     { key: 'totalAmount', header: 'Total amount', render: (order) => formatCurrency(order.totalAmount) },
-    ...(compact
+    ...(compact//خاصية مشان تصغر الجدول لحطه بالداشبورد الرئيسية
       ? []
       : [
         { key: 'address', header: 'Address' },

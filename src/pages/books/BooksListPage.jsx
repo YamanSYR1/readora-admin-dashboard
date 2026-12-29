@@ -89,7 +89,7 @@ export default function BooksListPage() {
     <div className="page">
       <PageHeader
         title="Books"
-        subtitle="Manage the books available in the library."
+        subtitle="Manage available books in library"
         breadcrumbs={[{ label: 'Books', to: ROUTES.books }, { label: 'List' }]}
         actions={
           <Link to={ROUTES.bookCreate} className={buttonClass()}>

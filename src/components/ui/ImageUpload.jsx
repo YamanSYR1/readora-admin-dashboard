@@ -5,19 +5,13 @@ import Button from './Button';
 import Icon from './Icon';
 import './form.css';
 
-/**
- * Optional image picker (click or drag & drop) with preview.
- *  - file:        the newly chosen File (or null)
- *  - existingUrl: image that is already saved on the server (edit page)
- *  - onSelect(file) / onRemove() / onReject(message)
- */
+//رفع صورة
 export default function ImageUpload({ id, file, existingUrl, onSelect, onRemove, onReject, error }) {
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
 
   const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : existingUrl || null), [file, existingUrl]);
 
-  // Free the temporary browser URL created for the preview
   useEffect(
     () => () => {
       if (file && previewUrl) URL.revokeObjectURL(previewUrl);
@@ -40,7 +34,7 @@ export default function ImageUpload({ id, file, existingUrl, onSelect, onRemove,
 
   const handleInputChange = (event) => {
     handleFile(event.target.files && event.target.files[0]);
-    event.target.value = ''; // allows choosing the same file again
+    event.target.value = '';
   };
 
   const handleDrop = (event) => {

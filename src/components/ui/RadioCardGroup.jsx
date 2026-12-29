@@ -1,10 +1,7 @@
 import { cx } from '@/utils/classNames';
 import './form.css';
 
-/**
- * Radio buttons displayed as cards.
- * options: [{ value, label, description?, disabled? }]
- */
+//بخلي كل خيار بطاقة بتقدر تفتحا
 export default function RadioCardGroup({ name, legend, required = false, value, onChange, options, error, hint, disabled = false }) {
   return (
     <fieldset className="radio-group" disabled={disabled}>

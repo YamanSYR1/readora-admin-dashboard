@@ -50,7 +50,8 @@
   border-color: var(--color-border-strong);
 }
 
-.control:focus-within {
+.control:focus-within,
+.control--open {
   border-color: var(--color-primary);
   box-shadow: 0 0 0 4px var(--color-primary-ring);
 }
@@ -61,7 +62,8 @@
   background: var(--color-danger-soft);
 }
 
-.control--error:focus-within {
+.control--error:focus-within,
+.control--error.control--open {
   box-shadow: 0 0 0 4px rgba(217, 45, 32, 0.14);
 }
 
@@ -146,17 +148,23 @@
 
 /* ---------- Select ---------- */
 .control--select {
-  padding-right: 10px;
+  padding: 0;
 }
 
-.control--select .control__input {
-  appearance: none;
-  -webkit-appearance: none;
+.select__trigger {
+  display: flex;
+  align-items: center;
+  padding: 0 36px 0 14px;
+  text-align: left;
   cursor: pointer;
-  padding-right: 22px;
 }
 
-.control--select .control__input:invalid,
+.select__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .control__input--placeholder {
   color: #98a2b3;
 }
@@ -167,22 +175,107 @@
   pointer-events: none;
   color: var(--color-text-muted);
   display: inline-flex;
+  transition: transform 0.15s ease, color 0.15s ease;
 }
 
+.control__chevron--open {
+  transform: rotate(180deg);
+  color: var(--color-primary);
+}
+
+.select-menu {
+  position: fixed;
+  z-index: 150;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
+  animation: select-menu-in 0.12s ease-out;
+}
+
+.select-menu--up {
+  animation-name: select-menu-in-up;
+}
+
+.select-menu__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--color-text);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.select-menu__option--muted {
+  color: var(--color-text-muted);
+}
+
+.select-menu__option--active {
+  background: var(--color-surface-muted);
+}
+
+.select-menu__option--selected {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.select-menu__option--selected.select-menu__option--active {
+  background: #dfeaff;
+}
+
+.select-menu__option--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.select-menu__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-menu__check {
+  flex: none;
+  color: var(--color-primary);
+}
+
+@keyframes select-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes select-menu-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
 /* ---------- Textarea ---------- */
 .control--textarea {
-  align-items: flex-start;
-  padding: 0 14px;
+  align-items: stretch;
+  padding: 10px 14px;
 }
 
 .control__input--textarea {
   height: auto;
-  min-height: 96px;
-  padding: 12px 0;
+  min-height: 92px;
   resize: vertical;
   line-height: 1.5;
 }
-
 /* ---------- Radio cards (Payment status / Order status) ---------- */
 .radio-group {
   margin: 0;

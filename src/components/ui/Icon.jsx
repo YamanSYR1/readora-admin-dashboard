@@ -1,7 +1,4 @@
-/**
- * Minimal stroke icon set (24x24). Add a new icon by adding an entry to ICONS.
- * Usage: <Icon name="search" size={18} />
- */
+//مكتبة الايقونات
 const ICONS = {
   home: ['M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'],
   book: ['M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20'],

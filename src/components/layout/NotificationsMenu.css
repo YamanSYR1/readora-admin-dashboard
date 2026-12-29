@@ -79,18 +79,39 @@
   color: var(--color-text-muted);
 }
 
-.notifications-menu__mark-all {
+.notifications-menu__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.notifications-menu__mark-all,
+.notifications-menu__clear {
   padding: 6px 10px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-primary);
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.notifications-menu__mark-all {
+  color: var(--color-primary);
 }
 
 .notifications-menu__mark-all:hover {
   background: var(--color-primary-soft);
+}
+
+.notifications-menu__clear {
+  color: var(--color-text-muted);
+}
+
+.notifications-menu__clear:hover {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
 }
 
 .notifications-menu__list {

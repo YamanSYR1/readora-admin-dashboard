@@ -2,14 +2,14 @@ import { humanize } from '@/utils/format';
 
 
 export const ORDER_STATUSES = [
-  { value: 'preparation', label: 'Preparation', tone: 'warning', description: 'The order is being prepared' },
-  { value: 'sent', label: 'Sent', tone: 'primary', description: 'The order is on its way' },
-  { value: 'recipient', label: 'Received', tone: 'success', description: 'The customer received the order' },
+  { value: 'preparation', label: 'Preparation', tone: 'warning', description: 'Order is being prepared' },
+  { value: 'sent', label: 'Sent', tone: 'primary', description: 'Order is on its way' },
+  { value: 'recipient', label: 'Received', tone: 'success', description: 'Customer received the order' },
 ];
 
 export const PAYMENT_STATUSES = [
-  { value: 'unpaid', label: 'Unpaid', tone: 'danger', description: 'Payment has not been received' },
-  { value: 'paid', label: 'Paid', tone: 'success', description: 'Payment has been received' },
+  { value: 'unpaid', label: 'Unpaid', tone: 'danger', description: '' },
+  { value: 'paid', label: 'Paid', tone: 'success', description: '' },
 ];
 
 // بترجع انو الاوردر باني مرحلة هلق

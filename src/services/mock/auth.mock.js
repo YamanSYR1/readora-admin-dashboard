@@ -7,6 +7,7 @@ const publicAdmin = () => ({
   name: db.admin.name,
   email: db.admin.email,
   phone: db.admin.phone,
+  dateOfBirth: db.admin.dateOfBirth,
   role: db.admin.role,
 });
 
@@ -50,10 +51,28 @@ async function me() {
   return publicAdmin();
 }
 
-async function updateProfile({ name, email }) {
+async function updateProfile({ name, phone } = {}) {
   await wait();
-  db.admin.name = name.trim();
-  db.admin.email = email.trim().toLowerCase();
+
+  if (phone !== undefined) {
+    const trimmedPhone = phone.trim();
+    const phoneTaken = db.accounts.some(
+      (account) => account.id !== db.admin.id && account.phone === trimmedPhone,
+    );
+    if (phoneTaken) {
+      throw new ApiError({
+        message: 'The phone has already been taken.',
+        status: 422,
+        fieldErrors: { phone: 'The phone has already been taken.' },
+      });
+    }
+    db.admin.phone = trimmedPhone;
+  }
+
+  if (name !== undefined) {
+    db.admin.name = name.trim();
+  }
+
   return publicAdmin();
 }
 

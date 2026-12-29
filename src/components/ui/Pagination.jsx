@@ -4,7 +4,7 @@ import Icon from './Icon';
 import Select from './Select';
 import './Pagination.css';
 
-/** [1, '…', 4, 5, 6, '…', 20] */
+//ترقيم الصفحات
 function buildPageList(page, lastPage) {
   if (lastPage <= 7) return Array.from({ length: lastPage }, (_, i) => i + 1);
 

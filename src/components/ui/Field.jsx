@@ -1,7 +1,7 @@
 import { cx } from '@/utils/classNames';
 import './form.css';
 
-/** Label + control + error/hint message. Wrap any input-like component with it. */
+//بحط نجمة عالفيلد يلي اجباري وبحط تحت الفيلد الايرور
 export default function Field({ label, htmlFor, required = false, error, hint, className, children }) {
   return (
     <div className={cx('field', className)}>

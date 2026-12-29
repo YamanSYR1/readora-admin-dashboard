@@ -78,12 +78,6 @@
 .text-muted {
   color: var(--color-text-muted);
 }
-/*برتب الازرار*/
-.row-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
 /*استجابة لما بصغر الشاشة*/
 @media (max-width: 720px) {
   .form-grid {

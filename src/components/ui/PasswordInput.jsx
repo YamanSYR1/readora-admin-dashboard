@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Icon from './Icon';
 import TextInput from './TextInput';
 
-/** TextInput with the "eye" button that shows / hides the password. */
+//بيعمل علامة العين يلي بتخفي وبتظهر النص
 export default function PasswordInput(props) {
   const [visible, setVisible] = useState(false);
 

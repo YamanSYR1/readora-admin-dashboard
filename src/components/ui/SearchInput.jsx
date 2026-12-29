@@ -2,16 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import TextInput from './TextInput';
 
-/**
- * Search box that waits until the user stops typing before calling onChange.
- * `value` is the committed value (e.g. from the URL); typing is kept in local state.
- * `sanitize` optionally cleans the typed text (e.g. digits only).
- */
+//بيحفظ النص محليا وبينتظر توقف الكتابة لمدة معينة بعدين ببلش بحث
 export default function SearchInput({ value, onChange, placeholder = 'Search...', delay = 400, sanitize, ...rest }) {
   const [text, setText] = useState(value);
   const lastEmitted = useRef(value);
 
-  // The committed value changed from outside (reset button, back button...) -> show it
+  // مزامنة مع الفلاتر
   useEffect(() => {
     if (value !== lastEmitted.current) {
       lastEmitted.current = value;
@@ -19,7 +15,6 @@ export default function SearchInput({ value, onChange, placeholder = 'Search...'
     }
   }, [value]);
 
-  // Debounce typing
   useEffect(() => {
     if (text === lastEmitted.current) return undefined;
     const timer = setTimeout(() => {
@@ -27,7 +22,7 @@ export default function SearchInput({ value, onChange, placeholder = 'Search...'
       onChange(text);
     }, delay);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [text, delay]);
 
   const handleChange = (event) => {

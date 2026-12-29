@@ -41,7 +41,7 @@ async function login({ email, password }) {
   if (String(user?.role ?? '').trim().toLowerCase() !== 'admin') {
     tokenStorage.clear();
     throw new ApiError({
-      message: 'Access denied. Only administrator accounts can sign in.',
+      message: 'Access denied, admin access only',
       status: 403,
     });
   }

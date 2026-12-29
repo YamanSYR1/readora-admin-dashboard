@@ -5,7 +5,7 @@ import { ROUTES } from "@/constants/routes";
 import { cx } from "@/utils/classNames";
 import { useAuth } from "@/context/AuthContext";
 import "./Sidebar.css";
-
+//ازرار التحجكم تبع السايد بار الخمسة
 const NAV_ITEMS = [
   { to: ROUTES.dashboard, label: "Dashboard", icon: "home", end: true },
   { to: ROUTES.books, label: "Books", icon: "book" },

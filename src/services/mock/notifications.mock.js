@@ -22,4 +22,10 @@ async function markAllAsRead() {
   return { ok: true };
 }
 
-export const notificationsMock = { list, markAsRead, markAllAsRead };
+async function clearAll() {
+  await wait(200);
+  db.notifications.length = 0;
+  return { ok: true };
+}
+
+export const notificationsMock = { list, markAsRead, markAllAsRead, clearAll };

@@ -4,10 +4,7 @@ import { cx } from '@/utils/classNames';
 import Icon from './Icon';
 import './Modal.css';
 
-/**
- * Centered dialog. Closes with ESC or a click on the backdrop (unless `busy`).
- * `footer` is rendered at the bottom (usually the action buttons).
- */
+//نوافذ منبثقة بتسكر بالضغط عالخلقية او زر esc
 export default function Modal({ open, title, onClose, busy = false, size = 'md', footer, children }) {
   useEffect(() => {
     if (!open) return undefined;

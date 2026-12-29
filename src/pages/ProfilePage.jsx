@@ -19,7 +19,7 @@ const PASSWORD_KEYS = ['currentPassword', 'password', 'passwordConfirmation'];
 const EMPTY_PASSWORD = { currentPassword: '', password: '', passwordConfirmation: '' };
 const UNTOUCHED_PASSWORD = { currentPassword: false, password: false, passwordConfirmation: false };
 
-/** Account info form: name + phone are editable; email + date of birth are read-only. */
+//معلومات الحساب
 function ProfileForm() {
   const { user, setUser } = useAuth();
   const toast = useToast();
@@ -28,7 +28,7 @@ function ProfileForm() {
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
-  // Sync full profile from /showProfile on mount (ensures phone & date_of_birth are always loaded)
+  // مزامنة معلومات الحساب مع السيرفر
   useEffect(() => {
     let cancelled = false;
 
@@ -117,7 +117,7 @@ function ProfileForm() {
         <div>
           <h2 className="card__title">Account information</h2>
           <p className="card__subtitle">
-            Update your name or phone number. Email and date of birth are read-only.
+            Update your name or phone number.
           </p>
         </div>
       </div>
@@ -127,7 +127,7 @@ function ProfileForm() {
           <Avatar name={values.name || user?.name} size={64} />
           <div>
             <p className="profile__name">{user?.name}</p>
-            <p className="text-muted">Administrator</p>
+            <p className="text-muted">Admin</p>
           </div>
         </div>
 
@@ -193,7 +193,7 @@ function ProfileForm() {
   );
 }
 
-/** Change password form with live validation */
+//تغيير كلمة السر مع فاليديتور مباشر
 function PasswordForm() {
   const toast = useToast();
   const [values, setValues] = useState(EMPTY_PASSWORD);
@@ -251,7 +251,6 @@ function PasswordForm() {
       <div className="card__header">
         <div>
           <h2 className="card__title">Change password</h2>
-          <p className="card__subtitle">Use at least 8 characters.</p>
         </div>
       </div>
 

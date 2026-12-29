@@ -1,10 +1,7 @@
 import Button from './Button';
 import Modal from './Modal';
 
-/**
- * "Are you sure?" dialog. Used before every delete.
- * tone: 'danger' (red confirm button) | 'primary'
- */
+//صندوق رسائل التاكيد
 export default function ConfirmDialog({
   open,
   title = 'Are you sure?',

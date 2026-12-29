@@ -126,6 +126,7 @@ const admin = {
   name: 'Yaman',
   email: 'yamanghabra8@gmail.com',
   phone: '0932887769',
+  dateOfBirth: '2005-09-12',
   password: '123456789',
   role: 'admin',
 };
@@ -136,6 +137,7 @@ const regularUser = {
   name: 'Mouhanad',
   email: 'user@readora.app',
   phone: '0932887766',
+  dateOfBirth: '2004-06-18',
   password: '123456789',
   role: 'user',
 };

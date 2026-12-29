@@ -1,6 +1,6 @@
 import Icon from './Icon';
 import './StateMessage.css';
-
+//حالة لما ما يكون في بيانات
 export default function EmptyState({ icon = 'search', title, description, action }) {
   return (
     <div className="state-message">

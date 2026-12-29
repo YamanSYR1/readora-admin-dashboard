@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import Icon from '@/components/ui/Icon';
 import './StatCard.css';
 
-/** One number on the dashboard. `to` makes the whole card a link. */
+//البطاقات الظاهرة بالداشبورد
 export default function StatCard({ icon, label, value, loading, to, hint }) {
   const content = (
     <>

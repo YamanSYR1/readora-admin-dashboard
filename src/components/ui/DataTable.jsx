@@ -5,11 +5,7 @@ import './DataTable.css';
 
 const SKELETON_ROWS = 5;
 
-/**
- * Generic table.
- * columns: [{ key, header, render?(row), align?: 'left'|'right', width?, className? }]
- * Shows skeleton rows while loading, an error state with retry, or an empty state.
- */
+//الجداول بعرف الاعمدة والصفوف
 export default function DataTable({
   columns,
   rows,
@@ -48,26 +44,26 @@ export default function DataTable({
         <tbody>
           {isFirstLoad
             ? Array.from({ length: SKELETON_ROWS }, (_, index) => (
-                <tr key={index} aria-hidden="true">
-                  {columns.map((column) => (
-                    <td key={column.key}>
-                      <span className="skeleton" />
-                    </td>
-                  ))}
-                </tr>
-              ))
+              <tr key={index} aria-hidden="true">
+                {columns.map((column) => (
+                  <td key={column.key}>
+                    <span className="skeleton" />
+                  </td>
+                ))}
+              </tr>
+            ))
             : rows.map((row) => (
-                <tr key={row[rowKey]}>
-                  {columns.map((column) => (
-                    <td
-                      key={column.key}
-                      className={cx(column.align === 'right' && 'table__cell--right', column.className)}
-                    >
-                      {column.render ? column.render(row) : row[column.key]}
-                    </td>
-                  ))}
-                </tr>
-              ))}
+              <tr key={row[rowKey]}>
+                {columns.map((column) => (
+                  <td
+                    key={column.key}
+                    className={cx(column.align === 'right' && 'table__cell--right', column.className)}
+                  >
+                    {column.render ? column.render(row) : row[column.key]}
+                  </td>
+                ))}
+              </tr>
+            ))}
         </tbody>
       </table>
     </div>

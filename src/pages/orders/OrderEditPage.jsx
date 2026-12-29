@@ -55,7 +55,6 @@ function OrderEditForm({ order }) {
     disabled: isPaymentLocked && status.value === 'unpaid',
   }));
 
-  // RULE: the order status can only move forward. Earlier stages are disabled.
   const orderStatusOptions = ORDER_STATUSES.map((status, index) => ({
     value: status.value,
     label: status.label,
@@ -91,7 +90,7 @@ function OrderEditForm({ order }) {
           error={errors.paymentStatus}
           hint={
             isPaymentLocked
-              ? 'This order is already paid, so payment status can no longer be changed back to unpaid.'
+              ? 'This order is already paid, so payment status can no longer be changed.'
               : undefined
           }
           onChange={(value) => {
@@ -110,8 +109,8 @@ function OrderEditForm({ order }) {
           error={errors.orderStatus}
           hint={
             isFinalStage
-              ? 'This order is already at its final stage, so its status can no longer be changed.'
-              : 'An order can only move forward. Previous stages cannot be selected.'
+              ? 'This order is already received, so its status can no longer be changed.'
+              : ''
           }
           onChange={(value) => {
             setOrderStatus(value);

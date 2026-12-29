@@ -1,6 +1,6 @@
 import { cx } from '@/utils/classNames';
 import './form.css';
-
+//نص كبير متل وصف منتج
 export default function Textarea({ id, error, disabled = false, className, ...rest }) {
   return (
     <div className={cx('control control--textarea', error && 'control--error', disabled && 'control--disabled', className)}>

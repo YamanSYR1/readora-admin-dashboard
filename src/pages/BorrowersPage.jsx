@@ -6,17 +6,11 @@ import { ROUTES } from '@/constants/routes';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useRequest } from '@/hooks/useRequest';
 import { ordersService } from '@/services';
+import { getAllPages } from '@/utils/pagination';
 import './BorrowersPage.css';
 
 async function loadBorrowers() {
-  const first = await ordersService.list({ page: 1, perPage: 100 });
-  const pageSize = first.perPage || 100;
-  const rest = await Promise.all(
-    Array.from({ length: Math.max(0, first.lastPage - 1) }, (_, index) =>
-      ordersService.list({ page: index + 2, perPage: pageSize }),
-    ),
-  );
-  const orders = [...first.items, ...rest.flatMap((page) => page.items)];
+  const orders = await getAllPages(ordersService.list);
   const counts = new Map();
 
   orders.forEach((order) => {

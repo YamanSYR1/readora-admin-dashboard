@@ -4,12 +4,11 @@ import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import './AppLayout.css';
 
-/** Frame of every logged-in page: sidebar + top bar + the page itself (<Outlet />). */
+/*بوزع الواجهة من السايد بار للتوب بار */
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { pathname } = useLocation();
 
-  // Close the mobile drawer whenever the page changes
   useEffect(() => setSidebarOpen(false), [pathname]);
 
   return (

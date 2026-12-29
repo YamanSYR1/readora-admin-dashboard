@@ -9,26 +9,15 @@ import { useAuth } from '@/context/AuthContext';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useRequest } from '@/hooks/useRequest';
 import { booksService, categoriesService, ordersService } from '@/services';
+import { getAllPages } from '@/utils/pagination';
 import './DashboardPage.css';
-
+//تنفيذات سريعة من صفحة الرئيسية
 const QUICK_ACTIONS = [
   { to: ROUTES.bookCreate, label: 'Add a book', icon: 'plus' },
   { to: ROUTES.categories, label: 'Manage categories', icon: 'tag' },
   { to: ROUTES.orders, label: 'View all orders', icon: 'package' },
 ];
-
-async function getAllPages(listService) {
-  const first = await listService({ page: 1, perPage: 100 });
-  const pageSize = first.perPage || 100;
-  const remaining = await Promise.all(
-    Array.from({ length: Math.max(0, first.lastPage - 1) }, (_, index) =>
-      listService({ page: index + 2, perPage: pageSize }),
-    ),
-  );
-  return [...first.items, ...remaining.flatMap((page) => page.items)];
-}
-
-/** Dashboard metrics are calculated from the complete paginated collections. */
+//جلب كل الكتب والاوردرات والاصناف
 async function loadOverview() {
   const [books, categories, orders] = await Promise.all([
     getAllPages(booksService.list),
@@ -36,7 +25,15 @@ async function loadOverview() {
     getAllPages(ordersService.list),
   ]);
 
-  const borrowers = new Set(orders.map((order) => String(order.userName || '').trim()).filter(Boolean));
+  const borrowers = new Set(
+    orders
+      .map((order) => {
+        const name = String(order.userName || '').trim();
+        if (!name) return '';
+        return order.userId != null ? `user:${order.userId}` : `name:${name.toLocaleLowerCase()}`;
+      })
+      .filter(Boolean),
+  );
   const pendingTotal = orders.filter((order) => order.orderStatus === 'preparation').length;
 
   return {
@@ -60,13 +57,13 @@ export default function DashboardPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Dashboard" subtitle={`Welcome back, ${user?.name ?? 'admin'} 👋`} />
+      <PageHeader title="Dashboard" subtitle={`Welcome back, ${user?.name ?? 'admin'}`} />
 
       <div className="stats-grid">
         <Link to={ROUTES.books} className="library-inventory-card card">
           <span className="library-inventory-card__icon"><Icon name="book" size={23} /></span>
           <span className="library-inventory-card__metric">
-            <span className="library-inventory-card__label">Book titles</span>
+            <span className="library-inventory-card__label">Total Books</span>
             {loading ? <span className="skeleton library-inventory-card__skeleton" /> : <strong>{data?.booksTotal?.toLocaleString()}</strong>}
           </span>
           <span className="library-inventory-card__divider" aria-hidden="true" />
@@ -74,16 +71,15 @@ export default function DashboardPage() {
           <span className="library-inventory-card__metric">
             <span className="library-inventory-card__label">Total copies in stock</span>
             {loading ? <span className="skeleton library-inventory-card__skeleton" /> : <strong>{data?.copiesTotal?.toLocaleString()}</strong>}
-            <span className="library-inventory-card__hint">Available library quantity</span>
           </span>
         </Link>
         <Link to={`${ROUTES.books}?searchBy=quantity&search=0`} className="stock-alert-card card">
           <span className="stock-alert-card__top">
             <span className="stock-alert-card__icon"><Icon name="alert" size={22} /></span>
-            <span className="stock-alert-card__eyebrow">Inventory alert</span>
+            <span className="stock-alert-card__eyebrow">Library alert</span>
           </span>
           {loading ? <span className="skeleton stock-alert-card__skeleton" /> : <strong className="stock-alert-card__value">{data?.outOfStockBooksTotal?.toLocaleString()}</strong>}
-          <span className="stock-alert-card__label">Books out of stock</span>
+          <span className="stock-alert-card__label">Book(s) out of stock</span>
           <span className="stock-alert-card__hint">View unavailable books <Icon name="chevronRight" size={14} /></span>
         </Link>
         <StatCard icon="users" label="Active borrowers" value={data?.borrowersTotal} loading={loading} to={ROUTES.borrowers} hint="View borrowers by order count" />
@@ -113,13 +109,12 @@ export default function DashboardPage() {
             error={overview.error}
             onRetry={overview.reload}
             emptyTitle="No orders yet"
-            emptyDescription="New orders from the mobile app will appear here."
+            emptyDescription="New orders from mobile app will appear here."
           />
         </section>
 
         <section className="card card--padded">
           <h2 className="card__title">Quick actions</h2>
-          <p className="card__subtitle">Jump straight to common tasks.</p>
           <div className="quick-actions">
             {QUICK_ACTIONS.map((action) => (
               <Link key={action.to} to={action.to} className="quick-actions__item">

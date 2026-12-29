@@ -47,7 +47,7 @@ export default function LoginPage() {
     }
 
     setSubmitting(true);
-    try {
+    try {//في حال واحد مو مسجل جرب يفوت برابط جوا الداشبورد برجعه لصفحة اللوغ ان وفي حال سجل بياخده ضغري لنفس المسار تبع الرابط
       await login({ email: values.email.trim(), password: values.password });
       navigate(location.state?.from?.pathname ?? ROUTES.dashboard, { replace: true });
     } catch (error) {

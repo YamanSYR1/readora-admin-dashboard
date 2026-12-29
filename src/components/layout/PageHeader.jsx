@@ -3,14 +3,14 @@ import Icon from '@/components/ui/Icon';
 import './PageHeader.css';
 
 /**
- * Title area at the top of every page.
- * breadcrumbs: [{ label, to? }]   actions: buttons shown on the right
+العنوان الرئيسي والعنوان الفرعي يلي باعلى كل صفحة
+الزر اليميني يلي باعلى الصفحة متل زر كتاب جديد
  */
 export default function PageHeader({ title, subtitle, breadcrumbs = [], actions }) {
   return (
     <header className="page-header">
       <div className="page-header__text">
-        {breadcrumbs.length > 0 && (
+        {breadcrumbs.length > 1 && (
           <nav className="breadcrumbs" aria-label="Breadcrumb">
             {breadcrumbs.map((crumb, index) => (
               <span key={crumb.label} className="breadcrumbs__item">

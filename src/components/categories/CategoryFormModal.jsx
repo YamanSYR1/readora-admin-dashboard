@@ -42,7 +42,7 @@ export default function CategoryFormModal({ open, onClose, onSubmit }) {
   return (
     <Modal
       open={open}
-      title="New category"
+      title="New category"//اضافة صنف
       busy={saving}
       onClose={onClose}
       footer={

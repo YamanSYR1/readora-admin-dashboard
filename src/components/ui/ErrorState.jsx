@@ -2,7 +2,7 @@ import Button from './Button';
 import Icon from './Icon';
 import './StateMessage.css';
 
-/** Shown when a request failed. Offers a retry button. */
+//لما طلب يفشل
 export default function ErrorState({ message = 'Something went wrong while loading the data.', onRetry }) {
   return (
     <div className="state-message state-message--error">

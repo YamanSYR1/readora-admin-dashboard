@@ -5,7 +5,7 @@ import BookCover from "./BookCover";
 import { formatCurrency, formatDecimal } from "@/utils/format";
 import "./BooksTable.css";
 
-/** Responsive book-card collection. Selecting a card opens its details dialog. */
+//شبكة بطاقات الكتب
 export default function BooksTable({
   books,
   loading,
