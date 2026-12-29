@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import Spinner from '@/components/ui/Spinner';
 import { ROUTES } from '@/constants/routes';
 import { useAuth } from '@/context/AuthContext';
+//ممنوع لليوزر العادي يفوت للداشبورد وبمنع الادمن من دخول صفحة تسجيل الدخول اذا كان مسجل
 
 function FullScreenLoader() {
   return (
@@ -11,7 +12,6 @@ function FullScreenLoader() {
   );
 }
 
-// بس الادمن المسجل الدخول بيقدر يصل للصفحات يلي تحت الحارس، أما الزائر بيتحول لصفحة تسجيل الدخول
 export function ProtectedRoute() {
   const { status } = useAuth();
   const location = useLocation();
@@ -21,7 +21,6 @@ export function ProtectedRoute() {
   return <Outlet />;
 }
 
-// بس الزائر بيقدر يصل لصفحة تسجيل الدخول، أما الادمن المسجل الدخول بيتحول لصفحة لوحة التحكم
 export function GuestRoute() {
   const { status } = useAuth();
 

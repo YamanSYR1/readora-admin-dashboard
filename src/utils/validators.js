@@ -5,8 +5,6 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^09\d{8}$/;
 const isBlank = (value) => String(value ?? '').trim() === '';
 
-//كل الدوال التالية بتعمل فحص على القيم الممررة وبتعيد object فيه الأخطاء الموجودة حسب الفيلدس يلي فيها مشاكل
-
 //الفاليديتور تبع صفحة تسجيل الدخول
 export function validateLogin(values) {
   const errors = {};
@@ -74,26 +72,40 @@ export function validateCategory({ name }) {
   return errors;
 }
 // فاليديتور صفحة تعديل بروفايل
-export function validateProfile({ name, email }) {
+export function validateProfile({ name, phone }) {
   const errors = {};
-  if (isBlank(name)) errors.name = 'Name is required';
-  if (isBlank(email)) errors.email = 'Email is required';
-  else if (!EMAIL_PATTERN.test(email.trim())) errors.email = 'Invalid email';
+
+  if (name !== undefined && isBlank(name)) {
+    errors.name = 'Name is required';
+  }
+
+  if (phone !== undefined) {
+    const trimmedPhone = String(phone ?? '').trim();
+    if (isBlank(trimmedPhone)) {
+      errors.phone = 'Phone number is required';
+    } else if (!PHONE_PATTERN.test(trimmedPhone)) {
+      errors.phone = 'Enter a valid 10-digit phone number starting with 09';
+    }
+  }
+
   return errors;
 }
 // فاليديتور تغيير كلمة المرور
 export function validatePassword({ currentPassword, password, passwordConfirmation }) {
   const errors = {};
   if (!currentPassword) errors.currentPassword = 'Current password is required';
+  else if (currentPassword.length < 8) errors.currentPassword = 'Password must be at least 8 characters';
+
   if (!password) errors.password = 'New password is required';
   else if (password.length < 8) errors.password = 'Password must be at least 8 characters';
   else if (password === currentPassword) errors.password = 'New password must be different from the current one';
+
   if (!passwordConfirmation) errors.passwordConfirmation = 'Please confirm the new password';
   else if (passwordConfirmation !== password) errors.passwordConfirmation = 'Passwords do not match';
   return errors;
 }
 
-// بتاخد الأخطاء المرسلة من السيرفر وبترجع object فيه بس الأخطاء الخاصة بالفيلدس يلي موجودة بالصفحة الحالية
+// بتاخد الأخطاء 422 المرسلة من السيرفر وبترجعها
 export function pickServerErrors(fieldErrors, formKeys) {
   const result = {};
   if (!fieldErrors) return result;

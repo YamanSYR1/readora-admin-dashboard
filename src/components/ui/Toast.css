@@ -1,3 +1,4 @@
+/*تصميم التنبيه يلي بيطلع اعلى اليمين*/
 .toast-stack {
   position: fixed;
   top: 20px;

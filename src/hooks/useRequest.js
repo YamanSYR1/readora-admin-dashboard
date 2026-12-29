@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-//بحدث حالة الطلب (loading, data, error) وبعيدها مع دالة لإعادة تحميل البيانات
+//الهوك الي بتستخدمه كل الصفحات لتاخذ البيانات من السيرفر
 export function useRequest(requestFn, deps = []) {
   const [state, setState] = useState({ data: null, loading: true, error: null });
   const [tick, setTick] = useState(0);

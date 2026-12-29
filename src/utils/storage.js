@@ -9,6 +9,7 @@ export const tokenStorage = {
       return null;
     }
   },
+  //حفظه لما بسجل دخول
   set(token) {
     try {
       localStorage.setItem(TOKEN_KEY, token);

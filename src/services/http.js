@@ -2,12 +2,9 @@ import { env } from '@/config/env';
 import { tokenStorage } from '@/utils/storage';
 import ApiError from './ApiError';
 
-/**
+/*
 المكان يلي بيستدعي فيه فيتش وبيعمل ريكويست للباك اند
-- بيبني ال url من ال path و ال params
-- بيضيف الهيدر Authorization اذا في توكن
-- بيعمل بارس لل body من json او نص عادي
-- بيرمي ApiError اذا في خطأ بالباك اند
+
  */
 
 let unauthorizedHandler = null;

@@ -1,4 +1,5 @@
 import { CURRENCY } from '@/constants/app';
+//تنسيق دوال الارقام والاسماء والتواريخ
 
 const currencyFormatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: CURRENCY });
 
@@ -6,12 +7,13 @@ export const formatCurrency = (value) => currencyFormatter.format(Number(value) 
 
 export const formatDecimal = (value, digits = 2) => (Number(value) || 0).toFixed(digits);
 
-// بعمل تحويل من snake_case ل camelCase
+// بشيل الشرطة السفلية من اسماء
 export const humanize = (value) =>
   String(value ?? '')
     .replace(/[_-]+/g, ' ')
     .replace(/\b\w/g, (char) => char.toUpperCase());
 
+//بياخد اول حرفين من اسم الادمن ليحطو صورة افتار
 export const getInitials = (name = '') => {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return '?';
@@ -21,7 +23,7 @@ export const getInitials = (name = '') => {
     .join('');
 };
 
-// بعمل تحويل من camelCase ل snake_case
+// بحط شرطة سفلية
 export const toSnakeCase = (value) => value.replace(/[A-Z]/g, (char) => `_${char.toLowerCase()}`);
 
 const dateFormatter = new Intl.DateTimeFormat('en-US', {
@@ -35,7 +37,7 @@ export const formatDate = (value) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? String(value) : dateFormatter.format(date);
 };
-
+//بحسب الفرق بالثواني
 export const formatRelativeTime = (value) => {
   if (!value) return '';
   const date = new Date(value);

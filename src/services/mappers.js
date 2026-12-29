@@ -1,20 +1,7 @@
-import { env } from '@/config/env';
 
-//طبقة ترجمة بتحول البيانات من شكلها الخام من الباك اند لشكلها النهائي اللي بيستخدم بالواجهة الامامية
+//طبقة ترجمة بتحول البيانات من شكلا الخام تبع الباك لشكلا النهائي اللي بيستخدم بالواجهة
 
-// تحويل مسار الوسائط إلى URL كامل
-export function resolveMediaUrl(path) {
-  if (!path) return null;
-  if (/^(https?:|data:|blob:)/i.test(path)) return path;
-  return `${env.mediaUrl.replace(/\/$/, '')}/${String(path).replace(/^\//, '')}`;
-}
-
-/**
- بتحول استجابة الباك اند لشكلها النهائي للواجهة الامامية
- - response: الاستجابة الخام من الباك اند
- - mapItem: دالة ترجمة لكل عنصر في القائمة
- - meta: بيانات وصفية مثل العدد الكلي للصفحات والصفحة الحالية
- */
+//استخراج المصفوفات  والاوبجكتس يلي رجعها السيرفر
 export function mapPaginated(response, mapItem) {
   const rows = Array.isArray(response) ? response : (response && (response.data ?? response.items)) || [];
   const meta = (response && !Array.isArray(response) && (response.meta ?? response)) || {};
@@ -34,12 +21,14 @@ export function mapList(response, mapItem) {
 
 export const unwrap = (response) => (response && response.data !== undefined ? response.data : response);
 
+//بيانات الادمن
 export const mapAdmin = (raw) => ({
-  id: raw.id,
-  name: raw.name ?? '',
-  email: raw.email ?? '',
-  phone: raw.phone ?? '',
-  role: raw.role ?? '',
+  id: raw?.id ?? null,
+  name: raw?.name ?? '',
+  email: raw?.email ?? '',
+  phone: raw?.phone ?? '',
+  dateOfBirth: raw?.date_of_birth ?? raw?.dateOfBirth ?? '',
+  role: raw?.role ?? '',
 });
 
 export const mapCategory = (raw) => ({
@@ -56,14 +45,14 @@ export const mapBook = (raw) => ({
   price: Number(raw.price ?? 0),
   quantity: Number(raw.quantity ?? 0),
   evaluation: Number(raw.evaluation ?? 0),
-  imageUrl: resolveMediaUrl(raw.image_url || raw.image),
+  imageUrl: raw.image_url || raw.image || null,
   categoryId: raw.category_id ?? (raw.category && raw.category.id) ?? null,
   categoryName:
     (typeof raw.category === 'string' ? raw.category : raw.category?.name) ||
     raw.category_name ||
     '',
 });
-
+//بتزبط الاسماء
 export const mapOrder = (raw) => ({
   id: raw.id ?? null,
   userId: raw.user_id ?? raw.user?.id ?? null,
@@ -77,10 +66,10 @@ export const mapOrder = (raw) => ({
   createdAt: raw.created_at ?? null,
   books: Array.isArray(raw.books)
     ? raw.books.map((book) => ({
-        name: book.name ?? '',
-        price: Number(book.price ?? 0),
-        returnDate: book['return date'] ?? book.return_date ?? null,
-      }))
+      name: book.name ?? '',
+      price: Number(book.price ?? 0),
+      returnDate: book['return date'] ?? book.return_date ?? null,
+    }))
     : [],
 });
 
@@ -99,7 +88,7 @@ export const mapNotification = (raw) => {
   };
 };
 
-//التحويل من نموذج الكتاب لل FormData لإرسالها للباك اند
+//بشتغل بالعكس بحول البيانات من شكل الواجهة لشكل الباك
 export function toBookFormData(values) {
   const form = new FormData();
   form.append('name', values.name.trim());

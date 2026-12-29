@@ -13,7 +13,7 @@ import OrderEditPage from '@/pages/orders/OrderEditPage';
 import BorrowersPage from '@/pages/BorrowersPage';
 import ReportsPage from '@/pages/reports/ReportsPage';
 import { GuestRoute, ProtectedRoute } from './guards';
-
+//بيربط كل باث بالصفحة الالمسؤولة عنو
 export default function AppRoutes() {
   return (
     <Routes>

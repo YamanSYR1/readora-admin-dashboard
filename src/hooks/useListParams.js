@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-//بيحفظ ويسترجع قيم الباراميترز من رابط الصفحة (URL) مع توفير دالة لتحديثها
+//بزامن البحث والفلترة مع رابط الصفحة في حال عملت ريفرش
 export function useListParams(defaults) {
   const [searchParams, setSearchParams] = useSearchParams();
 

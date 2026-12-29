@@ -1,11 +1,10 @@
-//بيقرا مسارات ال API من ملف واحد مشان يسهل التعديل عليها
 export const ENDPOINTS = {
   auth: {
     login: '/login',
     logout: '/logout',
-    me: '/me',
-    profile: '/profile',
-    password: '/password',
+    me: '/showProfile',
+    profile: '/updateUser',
+    password: '/changePassword',
   },
   books: {
     list: '/index',

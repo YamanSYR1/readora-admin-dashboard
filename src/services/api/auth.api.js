@@ -57,11 +57,18 @@ async function logout() {
   }
 }
 
-async function updateProfile({ name, email }) {
-  const response = await http.put(ENDPOINTS.auth.profile, {
-    body: { name: name.trim(), email: email.trim() },
-  });
-  return mapAdmin(unwrap(response));
+async function updateProfile({ name, phone }) {
+  const body = {};
+  if (name !== undefined) body.name = name.trim();
+  if (phone !== undefined) body.phone = phone.trim();
+
+  const response = await http.put(ENDPOINTS.auth.profile, { body });
+
+  const raw = response?.user ?? (response ? unwrap(response) : null);
+  if (raw && typeof raw === 'object' && ('name' in raw || 'phone' in raw)) {
+    return mapAdmin(raw);
+  }
+  return me();
 }
 
 async function updatePassword({ currentPassword, password, passwordConfirmation }) {

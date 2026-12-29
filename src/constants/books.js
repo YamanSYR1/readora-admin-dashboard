@@ -1,6 +1,6 @@
 export const BOOK_LIMITS = {
-  nameMax: 150,
-  authorMax: 100,
+  nameMax: 100,
+  authorMax: 50,
   descriptionMax: 2000,
   quantityMax: 100000,
   priceMax: 1000000,
@@ -20,5 +20,5 @@ export const BOOK_SEARCH_FIELDS = [
   { value: 'id', label: 'ID' },
 ];
 
-// الفيلدس يلي ما بتاخد غير ارقام
+// الفيلدس الي بتقبل ارقام بس
 export const NUMERIC_SEARCH_FIELDS = ['quantity', 'price', 'id'];

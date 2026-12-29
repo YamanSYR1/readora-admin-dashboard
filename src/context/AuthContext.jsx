@@ -6,28 +6,26 @@ import { tokenStorage } from '@/utils/storage';
 const AuthContext = createContext(null);
 
 /*
- حالة تسجيل الدخول للمستخدم
-  - guest: المستخدم زائر (غير مسجل الدخول)
-  - loading: جاري التحقق من حالة تسجيل الدخول (مثلاً عند تحميل الصفحة)
-  - authenticated: المستخدم مسجل الدخول
-  - error: حدث خطأ أثناء التحقق من حالة تسجيل الدخول
+ببلش اليوزر ب null 
+والستاتوس بتكون loading اذا في توكن مخزن بال localStorage
+وبتكون guest اذا ما في توكن فبتاخدني لصفحة تسجيل الدخول
  */
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [status, setStatus] = useState(tokenStorage.get() ? 'loading' : 'guest');
-
+//بتحذف الجلسة الحالية
   const clearSession = useCallback(() => {
     tokenStorage.clear();
     setUser(null);
     setStatus('guest');
   }, []);
 
-  // لما يتم تسجيل الخروج تلقائياً عند انتهاء صلاحية التوكن (HTTP 401)
+  // اذا عطا السيرفر خطأ 401 يعني انو التوكن انتهت صلاحيته او غير صالح فبتمسح الجلسة الحالية
   useEffect(() => {
     setUnauthorizedHandler(clearSession);
   }, [clearSession]);
 
-  // التحقق من حالة تسجيل الدخول عند تحميل الصفحة
+  // لما بحدث الصفحة اذا لقا توكن محفوظ بيتحقق منو وبيجلب بيانات الادمن
   useEffect(() => {
     if (!tokenStorage.get()) return undefined;
     let cancelled = false;
@@ -47,22 +45,22 @@ export function AuthProvider({ children }) {
       cancelled = true;
     };
   }, [clearSession]);
-
+//بتستدعي دالة تسجيل الدخول يلي بال api service وبتخزن بيانات الادمن بال context
   const login = useCallback(async (credentials) => {
     const { user: admin } = await authService.login(credentials);
     setUser(admin);
     setStatus('authenticated');
   }, []);
-
+//بتستدعي دالة تسسجيل الخروج
   const logout = useCallback(async () => {
     try {
       await authService.logout();
     } catch {
-      //حتى لو حدث خطأ بالباك اند أثناء تسجيل الخروج، نريد مسح الجلسة على أي حال
+      
     }
     clearSession();
   }, [clearSession]);
-
+//تصدير بيانات المستخدم
   const value = useMemo(
     () => ({ user, status, login, logout, setUser }),
     [user, status, login, logout],
