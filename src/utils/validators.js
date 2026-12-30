@@ -62,6 +62,17 @@ export function validateBook(values) {
   )
     errors.evaluation = `Evaluation must be between ${BOOK_LIMITS.evaluationMin} and ${BOOK_LIMITS.evaluationMax}`;
 
+  if (!isBlank(values.image)) {
+    try {
+      const parsed = new URL(values.image.trim());
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        errors.image = 'Enter a valid image URL';
+      }
+    } catch {
+      errors.image = 'Enter a valid image URL (e.g. https://example.com/cover.jpg)';
+    }
+  }
+
   return errors;
 }
 // فاليديتور صفحة إنشاء أو تعديل تصنيف

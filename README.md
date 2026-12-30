@@ -5,8 +5,8 @@
 ## التقنيات المستخدمة
 
 - **React 18** + **React Router DOM v6**
-- **Vite 5** (مع alias `@` يشير إلى `src/`)
-- **Custom CSS** باستخدام CSS Variables
+- **Vite 5**
+- **CSS**
 
 ## التشغيل محلياً
 
@@ -35,15 +35,15 @@ http://localhost:5173
 
 ## مسارات الـ API المستخدمة
 
-| القسم         | المسار                                      | الطريقة                |
-| ------------- | ------------------------------------------- | ---------------------- |
-| Auth          | `/login`, `/logout`                         | `POST`                 |
-| Profile       | `/showProfile`                              | `GET`                  |
-| Profile       | `/updateUser`, `/changePassword`            | `PUT`                  |
-| Books         | `/index`                                    | `GET`                  |
-| Books         | `/createBook`                               | `POST`                 |
-| Books         | `/UpdateBook/{id}`                          | `POST` (`_method=PUT`) |
-| Books         | `/DeleteBook/{id}`                          | `DELETE`               |
-| Categories    | `/getAllCategory`, `/AddCategory`           | `GET`, `POST`          |
-| Orders        | `/showAllOrder`, `/updateOrder/{id}`        | `GET`, `PUT`           |
-| Notifications | `/notifications`, `/Readnotifications/{id}` | `GET`, `PATCH`         |
+| القسم         | المسار                                      | الطريقة        |
+| ------------- | ------------------------------------------- | -------------- |
+| Auth          | `/login`, `/logout`                         | `POST`         |
+| Profile       | `/showProfile`                              | `GET`          |
+| Profile       | `/updateUser`, `/changePassword`            | `PUT`          |
+| Books         | `/index`                                    | `GET`          |
+| Books         | `/createBook`                               | `POST`         |
+| Books         | `/UpdateBook/{id}`                          | `POST`         |
+| Books         | `/DeleteBook/{id}`                          | `DELETE`       |
+| Categories    | `/getAllCategory`, `/AddCategory`           | `GET`, `POST`  |
+| Orders        | `/showAllOrder`, `/updateOrder/{id}`        | `GET`, `PUT`   |
+| Notifications | `/notifications`, `/Readnotifications/{id}` | `GET`, `PATCH` |

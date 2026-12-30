@@ -36,7 +36,6 @@ export default function BookEditPage() {
     content = (
       <BookForm
         initialValues={bookToFormValues(book.data)}
-        existingImageUrl={book.data.imageUrl}
         submitLabel="Save changes"
         onSubmit={handleSubmit}
       />

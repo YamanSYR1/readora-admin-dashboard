@@ -87,7 +87,10 @@ export function toBookFormData(values) {
   form.append('price', values.price);
   form.append('evaluation', values.evaluation);
   form.append('category_id', values.categoryId);
-  if (values.image instanceof File) form.append('image', values.image);
-  if (values.removeImage) form.append('remove_image', '1');
+
+  const image = String(values.image ?? '').trim();
+  if (image) form.append('image', image);
+  else if (values.clearImage) form.append('image', '');
+
   return form;
 }

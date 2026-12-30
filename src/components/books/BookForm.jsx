@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Button from '@/components/ui/Button';
 import ErrorState from '@/components/ui/ErrorState';
 import Field from '@/components/ui/Field';
-import ImageUpload from '@/components/ui/ImageUpload';
+import Icon from '@/components/ui/Icon';
 import Select from '@/components/ui/Select';
 import Spinner from '@/components/ui/Spinner';
 import Textarea from '@/components/ui/Textarea';
@@ -15,6 +15,7 @@ import { useRequest } from '@/hooks/useRequest';
 import { categoriesService } from '@/services';
 import { decimalOnly, digitsOnly } from '@/utils/inputFilters';
 import { pickServerErrors, validateBook } from '@/utils/validators';
+import BookCover from './BookCover';
 
 const EMPTY_VALUES = {
   name: '',
@@ -24,8 +25,9 @@ const EMPTY_VALUES = {
   description: '',
   categoryId: '',
   evaluation: '',
+  image: '',
 };
-const FORM_KEYS = [...Object.keys(EMPTY_VALUES), 'image'];
+const FORM_KEYS = Object.keys(EMPTY_VALUES);
 
 //بحول المعرفات الجاية من السيرفر لنصوص جاهزة
 export function bookToFormValues(book) {
@@ -37,13 +39,12 @@ export function bookToFormValues(book) {
     description: book.description,
     categoryId: book.categoryId ? String(book.categoryId) : '',
     evaluation: String(book.evaluation),
+    image: book.imageUrl ?? '',
   };
 }
-
 //نظام مشترك بصفحة الكتاب وتعديل كتاب
 export default function BookForm({
   initialValues = EMPTY_VALUES,
-  existingImageUrl = null,
   submitLabel,
   allowCreateAnother = false,
   onSubmit,
@@ -52,8 +53,6 @@ export default function BookForm({
   const categories = useRequest(() => categoriesService.list(), []);
 
   const [values, setValues] = useState(initialValues);
-  const [imageFile, setImageFile] = useState(null);
-  const [removeImage, setRemoveImage] = useState(false);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(null);
 
@@ -63,7 +62,6 @@ export default function BookForm({
     setValues((current) => ({ ...current, [name]: value }));
     clearError(name);
   };
-
   // فلاتر البحث
   const handleText = (event) => setValue(event.target.name, event.target.value);
   const handleQuantity = (event) => setValue('quantity', digitsOnly(event.target.value));
@@ -71,8 +69,6 @@ export default function BookForm({
 
   const resetForm = () => {
     setValues(EMPTY_VALUES);
-    setImageFile(null);
-    setRemoveImage(false);
     setErrors({});
   };
 
@@ -83,12 +79,24 @@ export default function BookForm({
       return;
     }
 
+    const trimmedImage = values.image.trim();
+
     setSubmitting(another ? 'another' : 'default');
     try {
-      await onSubmit({ ...values, image: imageFile, removeImage }, { another });
+      await onSubmit(
+        {
+          ...values,
+          image: trimmedImage,
+          clearImage: Boolean(initialValues.image && !trimmedImage),
+        },
+        { another },
+      );
       if (another) resetForm();
     } catch (error) {
       const serverErrors = pickServerErrors(error.fieldErrors, FORM_KEYS);
+      if (!serverErrors.image && error.fieldErrors?.image_url) {
+        serverErrors.image = error.fieldErrors.image_url;
+      }
       if (Object.keys(serverErrors).length > 0) setErrors(serverErrors);
       else toast.error(error.message);
     } finally {
@@ -120,6 +128,7 @@ export default function BookForm({
 
   const hasNoCategories = categoryOptions.length === 0;
   const busy = submitting !== null;
+  const previewUrl = values.image.trim();
 
   return (
     <form onSubmit={handleSubmit} noValidate>
@@ -148,7 +157,7 @@ export default function BookForm({
           />
         </Field>
 
-        <Field label="Quantity" htmlFor="book-quantity" required error={errors.quantity} hint="Whole numbers only">
+        <Field label="Quantity" htmlFor="book-quantity" required error={errors.quantity} hint="">
           <TextInput
             id="book-quantity"
             name="quantity"
@@ -190,7 +199,7 @@ export default function BookForm({
           htmlFor="book-category"
           required
           error={errors.categoryId}
-          hint={hasNoCategories ? undefined : 'Choose category'}
+          hint={hasNoCategories ? undefined : ''}
         >
           <Select
             id="book-category"
@@ -213,7 +222,7 @@ export default function BookForm({
           htmlFor="book-evaluation"
           required
           error={errors.evaluation}
-          hint={`from ${BOOK_LIMITS.evaluationMin} to ${BOOK_LIMITS.evaluationMax}`}
+          hint={`From ${BOOK_LIMITS.evaluationMin} to ${BOOK_LIMITS.evaluationMax}`}
         >
           <TextInput
             id="book-evaluation"
@@ -226,23 +235,40 @@ export default function BookForm({
           />
         </Field>
 
-        <Field label="Image" htmlFor="book-image" error={errors.image} hint="">
-          <ImageUpload
+        <Field
+          label="Image URL"
+          htmlFor="book-image"
+          error={errors.image}
+          hint=""
+        >
+          <TextInput
             id="book-image"
-            file={imageFile}
-            existingUrl={removeImage ? null : existingImageUrl}
+            name="image"
+            type="url"
+            leftIcon="image"
+            value={values.image}
+            onChange={handleText}
+            placeholder="https://example.com/cover.jpg"
             error={errors.image}
-            onSelect={(file) => {
-              setImageFile(file);
-              setRemoveImage(false);
-              clearError('image');
-            }}
-            onRemove={() => {
-              setImageFile(null);
-              setRemoveImage(true);
-            }}
-            onReject={(message) => setErrors((current) => ({ ...current, image: message }))}
+            rightAddon={
+              values.image ? (
+                <button
+                  type="button"
+                  className="control__toggle"
+                  onClick={() => setValue('image', '')}
+                  aria-label="Clear image URL"
+                >
+                  <Icon name="x" size={16} />
+                </button>
+              ) : null
+            }
           />
+          {previewUrl && (
+            <div className="image-url-preview">
+              <BookCover src={previewUrl} alt={`${values.name || 'Book'} cover preview`} width={64} />
+              <span className="image-url-preview__text">Live cover preview</span>
+            </div>
+          )}
         </Field>
       </div>
 

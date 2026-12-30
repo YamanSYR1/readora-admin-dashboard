@@ -6,10 +6,7 @@ export const BOOK_LIMITS = {
   priceMax: 1000000,
   evaluationMin: 0,
   evaluationMax: 5,
-  imageMaxMb: 2,
 };
-
-export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 export const BOOK_SEARCH_FIELDS = [
   { value: 'all', label: 'All fields' },
